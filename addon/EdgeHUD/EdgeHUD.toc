@@ -1,13 +1,15 @@
 ## Interface: 16001
 ## Title: EdgeHUD
-## Notes: Shows your level, XP and zone on a second display through a small pixel strip. Needs the EdgeHUD companion app.
+## Notes: Shows your level, XP, quests and supplies on a second display through a small pixel strip. Needs the EdgeHUD companion app.
 ## Author: GREYsaurus
-## Version: 0.1.0
+## Version: 0.2.0
 ## IconTexture: Interface\Icons\INV_Misc_PocketWatch_01
 ## SavedVariables: EdgeHUDDB
+## SavedVariablesPerCharacter: EdgeHUDCharDB
 ## X-License: MIT
 
 Protocol.lua
 State.lua
+Trainer.lua
 Strip.lua
 Core.lua

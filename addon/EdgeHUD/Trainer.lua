@@ -1,0 +1,84 @@
+-- Remembers what the class trainer still has to teach. The game only tells while the trainer's window is
+-- open, so the list is saved then and compared with the character's level afterwards.
+-- It only reads the list. It never buys anything, picks anything or changes the window's filters.
+local _, ns = ...
+
+local plain, first = ns.Plain, ns.First
+
+local seen -- what this trainer has listed since the window opened
+
+local function isClassTrainer()
+	local kind = C_Trainer and plain(first(C_Trainer.GetTrainerType), "number")
+	local kinds = Enum and Enum.TrainerType
+	return kind ~= nil and kinds ~= nil and kind ~= kinds.Tradeskills and kind ~= kinds.Pet
+end
+
+-- Spells this trainer lists as not learned yet, as "name|rank" = level. Nil when that can't be told.
+local function read()
+	-- With one of these filters off the list would look shorter than it is.
+	for _, filter in ipairs({ "available", "unavailable" }) do
+		if not plain(first(GetTrainerServiceTypeFilter, filter), "boolean") then return nil end
+	end
+	local count = plain(first(GetNumTrainerServices), "number")
+	if not count then return nil end
+	local unlearned, listed = {}, {}
+	for i = 1, count do
+		local ok, name, kind, _, level, rank = pcall(GetTrainerServiceInfo, i)
+		name, kind, level, rank = ok and plain(name, "string"), plain(kind, "string"), plain(level, "number"), plain(rank, "string")
+		-- Weapon masters teach without a level and share this window; they are left out this way.
+		if name and name ~= "" and level and level > 1 then
+			local key = name .. "|" .. (rank or "")
+			listed[key] = true
+			if kind == "available" or kind == "unavailable" then unlearned[key] = level end
+		end
+	end
+	return unlearned, listed
+end
+
+-- Returns true when the saved list changed.
+local function update()
+	if not isClassTrainer() or type(EdgeHUDCharDB) ~= "table" then return false end
+	local unlearned, listed = read()
+	if not unlearned or not next(listed) then
+		-- The last spell was just bought: everything seen a moment ago is learned.
+		if not (unlearned and seen and next(seen)) then return false end
+	end
+	local saved = EdgeHUDCharDB.trainer
+	if not seen then
+		-- Another visit to the same kind of trainer: this list is newer than the saved one.
+		for key in pairs(listed) do
+			if saved and saved[key] then saved = nil end
+		end
+		seen = {}
+	end
+	saved = saved or {}
+	for key in pairs(seen) do
+		if not unlearned[key] then saved[key] = nil end
+	end
+	for key, level in pairs(unlearned) do saved[key], seen[key] = level, true end
+	EdgeHUDCharDB.trainer = saved
+	return true
+end
+
+-- Returns true when the reminder may have changed.
+function ns.OnTrainerEvent(event)
+	if event == "TRAINER_CLOSED" then
+		seen = nil
+		return false
+	end
+	if event == "TRAINER_SHOW" then seen = nil end
+	return update()
+end
+
+-- Has a trainer been seen (1 or 0), how many spells are waiting, and the next level that brings one.
+function ns.TrainerStatus(level)
+	local saved = type(EdgeHUDCharDB) == "table" and EdgeHUDCharDB.trainer
+	if type(saved) ~= "table" then return 0 end
+	if not level then return 1 end
+	local ready, nextLevel = 0, nil
+	for _, needed in pairs(saved) do
+		if needed <= level then ready = ready + 1
+		elseif not nextLevel or needed < nextLevel then nextLevel = needed end
+	end
+	return 1, ready, nextLevel
+end

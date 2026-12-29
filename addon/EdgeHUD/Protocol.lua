@@ -10,7 +10,7 @@ ns.Protocol = P
 
 P.COLUMNS, P.ROWS, P.CELL = 132, 3, 3
 P.MARGIN_LEFT = 24
-P.CHARACTER = 1
+P.CHARACTER, P.STATUS, P.QUEST, P.QUEST_LIST = 1, 2, 3, 4
 
 -- Black, white, red, green, blue, cyan, magenta, yellow. Bit 2 is red, bit 0 is blue.
 P.REFERENCES = { 0, 7, 4, 2, 1, 3, 5, 6 }
@@ -21,7 +21,8 @@ local DATA_CELLS = CELLS - #P.REFERENCES
 local FRAME_BYTES = floor(DATA_CELLS * 3 / 8)
 local HEADER = 7
 local MAX_PAYLOAD = FRAME_BYTES - HEADER - 2
-local MAX_TEXT = 48
+local MAX_TEXT, MAX_OBJECTIVE = 48, 80
+P.MAX_QUESTS = 60
 
 local crcTable = {}
 for i = 0, 255 do
@@ -43,15 +44,20 @@ end
 
 local char = string.char
 
+-- Shortens text without splitting a UTF-8 character.
+local function cut(value, limit)
+	local n = #value
+	if n <= limit then return value end
+	n = limit
+	while n > 0 and band(value:byte(n + 1), 0xC0) == 0x80 do n = n - 1 end
+	return value:sub(1, n)
+end
+
 -- A field whose value is nil is left out, which the HUD shows as unavailable.
 local function text(id, value)
 	if value == nil then return "" end
-	local n = #value
-	if n > MAX_TEXT then
-		n = MAX_TEXT
-		while n > 0 and band(value:byte(n + 1), 0xC0) == 0x80 do n = n - 1 end
-	end
-	return char(id, n) .. value:sub(1, n)
+	value = cut(value, MAX_TEXT)
+	return char(id, #value) .. value
 end
 
 local function whole(value, limit) return max(0, min(limit, floor(value))) end
@@ -61,15 +67,46 @@ local function u8(id, value)
 	return char(id, 1, whole(value, 255))
 end
 
+local function u16bytes(value)
+	value = whole(value, 65535)
+	return char(floor(value / 256), value % 256)
+end
+
+local function u32bytes(value)
+	value = whole(value, 4294967295)
+	return char(floor(value / 16777216), floor(value / 65536) % 256, floor(value / 256) % 256, value % 256)
+end
+
 local function u32(id, value)
 	if value == nil then return "" end
-	value = whole(value, 4294967295)
-	return char(id, 4, floor(value / 16777216), floor(value / 65536) % 256, floor(value / 256) % 256, value % 256)
+	return char(id, 4) .. u32bytes(value)
 end
 
 function P.EncodeCharacter(c)
 	return text(1, c.name) .. text(2, c.realm) .. text(3, c.class) .. u8(4, c.level) .. u32(5, c.xp)
 		.. u32(6, c.xpMax) .. u32(7, c.rested) .. text(8, c.zone) .. text(9, c.subzone) .. u8(10, c.levelCap)
+end
+
+function P.EncodeStatus(s)
+	return text(1, s.name) .. u32(2, s.money) .. u8(3, s.freeSlots) .. u8(4, s.totalSlots) .. u8(5, s.durability)
+		.. u8(6, s.broken) .. u8(7, s.talentPoints) .. u8(8, s.trainerVisited) .. u8(9, s.trainerReady) .. u8(10, s.trainerNext)
+end
+
+function P.EncodeQuest(q)
+	local parts = { u32(1, q.id), text(2, q.title), u8(3, q.level), u8(4, (q.ready and 1 or 0) + (q.failed and 2 or 0)) }
+	for _, o in ipairs(q.objectives) do
+		local value = u16bytes(o.done) .. u16bytes(o.needed) .. char(o.finished and 1 or 0) .. cut(o.text, MAX_OBJECTIVE)
+		parts[#parts + 1] = char(5, #value) .. value
+	end
+	return table.concat(parts)
+end
+
+-- quests is nil when the log could not be read, which is not the same as an empty one.
+function P.EncodeQuestList(name, quests)
+	if not quests then return text(1, name) end
+	local ids = {}
+	for i, quest in ipairs(quests) do ids[i] = u32bytes(quest.id) end
+	return text(1, name) .. char(2, #ids * 4) .. table.concat(ids)
 end
 
 function P.PageCount(payload) return max(1, ceil(#payload / MAX_PAYLOAD)) end

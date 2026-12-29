@@ -49,6 +49,9 @@ public class AddonTests
         Assert.True(result.ExitCode == 0, result.Output);
 
         var messages = new Dictionary<string, CharacterSnapshot>();
+        var statuses = new Dictionary<string, StatusSnapshot>();
+        var lists = new Dictionary<string, QuestListSnapshot>();
+        var quests = new Dictionary<uint, QuestSnapshot>();
         var assembler = new MessageAssembler();
         foreach (var line in result.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
         {
@@ -66,12 +69,39 @@ public class AddonTests
                     image.Bgra[o + 2] = (byte)((color >> 2 & 1) * 255);
                 }
             Assert.Equal(Reject.None, new StripDecoder().Decode(image, 30, 8, out var frame));
-            if (assembler.Add(frame!) is { } payload) messages[name] = Protocol.DecodeCharacter(payload)!;
+            if (assembler.Add(frame!) is not { } payload) continue;
+            switch (frame!.Type)
+            {
+                case Protocol.CharacterMessage: messages[name] = Protocol.DecodeCharacter(payload)!; break;
+                case Protocol.StatusMessage: statuses[name] = Protocol.DecodeStatus(payload)!; break;
+                case Protocol.QuestListMessage: lists[name] = Protocol.DecodeQuestList(payload)!; break;
+                case Protocol.QuestMessage: var quest = Protocol.DecodeQuest(payload)!; quests[quest.Id] = quest; break;
+                default: Assert.Fail($"Unknown message type {frame.Type}"); break;
+            }
         }
 
         Assert.Equal(ProtocolTests.Sample, messages["sample"]);
         Assert.Equal(new CharacterSnapshot { Realm = "Testrealm", Level = 23, XpMax = 27_400, Subzone = "Raven Hill", LevelCap = 60 }, messages["hidden"]);
         var text = new string('é', 24);
         Assert.Equal(ProtocolTests.Sample with { Name = text, Realm = text, Zone = text, Subzone = text, Rested = 0 }, messages["long"]);
+
+        Assert.Equal(new StatusSnapshot
+        {
+            Owner = "Thörnwick", Money = 123_456, FreeSlots = 9, TotalSlots = 44, LowestDurability = 0, BrokenItems = 1, TalentPoints = 2, TrainerVisited = false,
+        }, statuses["sample"]);
+        Assert.Equal(new StatusSnapshot { TrainerVisited = false }, statuses["hidden"]);
+
+        Assert.Equal([56u, 57u, 58u, 59u], lists["sample"].Ids!);
+        Assert.Null(lists["hidden"].Ids);
+        Assert.Equal([90u], lists["long"].Ids!);
+
+        Assert.Equal(("The Night Watch", 24, false, false), (quests[56].Title, quests[56].Level, quests[56].Ready, quests[56].Failed));
+        Assert.Equal([new QuestObjective("8/15 Skeletal Fiend slain", 8, 15, false), new QuestObjective("3/15 Skeletal Horror slain", 3, 15, false)], quests[56].Objectives);
+        Assert.Equal(("Wörgen in the Woods", true), (quests[57].Title, quests[57].Ready));
+        Assert.Empty(quests[58].Objectives);
+        Assert.True(quests[59].Failed);
+        Assert.Equal(text, quests[90].Title);
+        Assert.Equal(6, quests[90].Objectives.Count);
+        Assert.Equal(new QuestObjective("6" + new string('é', 39), 6, 300, false), quests[90].Objectives[5]);
     }
 }

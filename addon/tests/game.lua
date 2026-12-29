@@ -95,6 +95,67 @@ function GetXPExhaustion() return get("rested") end
 function GetZoneText() return get("zone") end
 function GetSubZoneText() return get("subzone") end
 function GetMaxPlayerLevel() return 60 end
+game.money, game.unspent, game.durability = 123456, 2, { [1] = { 40, 100 }, [5] = { 0, 60 }, [16] = { 80, 80 } }
+game.bags = { [0] = { 4, 16, 0 }, { 5, 14, 0 }, { 0, 14, 0 }, { 30, 200, 1 }, { 0, 0, 0 } }
+function GetMoney() return game.secret.money and secretValue or game.money end
+function GetInventoryItemDurability(slot)
+	if game.secret.durability then return secretValue, secretValue end
+	local d = game.durability[slot]
+	if d then return d[1], d[2] end
+end
+NUM_BAG_SLOTS = 4
+C_Container = {
+	GetContainerNumFreeSlots = function(bag) if game.secret.bags then return secretValue, secretValue end return game.bags[bag][1], game.bags[bag][3] end,
+	GetContainerNumSlots = function(bag) return game.bags[bag][2] end,
+}
+C_ClassTalents = { HasUnspentTalentPoints = function()
+	if game.secret.talents then return secretValue, secretValue, secretValue end
+	return game.unspent > 0, game.unspent, 0
+end }
+
+-- Each quest: id, title, level, objectives as { text, done, needed }, ready, failed.
+game.log = {
+	{ header = "Duskwood" },
+	{ 56, "The Night Watch", 24, { { "8/15 Skeletal Fiend slain", 8, 15 }, { "3/15 Skeletal Horror slain", 3, 15 } } },
+	{ 57, "Wörgen in the Woods", 23, { { "6/6 Nightbane Shadow Weaver slain", 6, 6 } }, true },
+	{ 58, "Raven Hill", 22, {} },
+	{ 59, "The Missing Diplomat", 28, { { "Escort Bridges to safety", 0, 1 } }, false, true },
+}
+game.logReads = 0
+local function quest(id) for _, q in ipairs(game.log) do if q[1] == id then return q end end end
+C_QuestLog = {
+	GetNumQuestLogEntries = function()
+		game.logReads = game.logReads + 1
+		if game.secret.quests then return secretValue, secretValue end
+		return #game.log, #game.log - 1
+	end,
+	GetInfo = function(i)
+		local q = game.log[i]
+		return { title = game.secret.titles and secretValue or q.header or q[2], questID = q[1] or 0, level = q[3] or 0, isHeader = q.header ~= nil, isHidden = false }
+	end,
+	GetQuestObjectives = function(id)
+		if game.breakQuests then error("changed API") end
+		local out = {}
+		for i, o in ipairs(quest(id)[4]) do out[i] = { text = o[1], type = "monster", finished = o[2] >= o[3], numFulfilled = o[2], numRequired = o[3] } end
+		return out
+	end,
+	ReadyForTurnIn = function(id) return quest(id)[5] or false end,
+	IsComplete = function(id) return quest(id)[5] or false end,
+	IsFailed = function(id) return quest(id)[6] or false end,
+}
+
+Enum = { TrainerType = { General = 0, TalentsObsolete = 1, Tradeskills = 2, Pet = 3 } }
+game.trainer = { kind = 0, filters = { available = true, unavailable = true, used = false }, services = {} }
+C_Trainer = { GetTrainerType = function() return game.trainer.kind end }
+function GetTrainerServiceTypeFilter(filter) return game.trainer.filters[filter] end
+local function services()
+	local out = {}
+	for _, s in ipairs(game.trainer.services) do if game.trainer.filters[s[2]] then out[#out + 1] = s end end
+	return out
+end
+function GetNumTrainerServices() return #services() end
+function GetTrainerServiceInfo(i) local s = services()[i] return s[1], s[2], 134400, s[3], s[4], "Survival" end
+
 function GetPhysicalScreenSize() return 5120, 1440 end
 function GetTime() return game.now end
 function debugprofilestop() return os.clock() * 1000 end

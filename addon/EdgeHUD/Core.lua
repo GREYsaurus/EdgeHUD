@@ -6,63 +6,160 @@ local P, Strip = ns.Protocol, ns.Strip
 local MIN_INTERVAL = 0.25
 local HEARTBEAT = 2
 
+local QUEST_INTERVAL = 0.5
+local QUEST_RECHECK = 10
+local REFRESH_PER_BEAT = 2
+
+-- Which part of the data each event can change.
 local EVENTS = {
-	"PLAYER_ENTERING_WORLD", "PLAYER_XP_UPDATE", "PLAYER_LEVEL_UP", "UPDATE_EXHAUSTION", "PLAYER_UPDATE_RESTING",
-	"ZONE_CHANGED", "ZONE_CHANGED_INDOORS", "ZONE_CHANGED_NEW_AREA",
+	PLAYER_ENTERING_WORLD = "all", PLAYER_XP_UPDATE = "character", PLAYER_LEVEL_UP = "all", UPDATE_EXHAUSTION = "character",
+	PLAYER_UPDATE_RESTING = "character", ZONE_CHANGED = "character", ZONE_CHANGED_INDOORS = "character", ZONE_CHANGED_NEW_AREA = "character",
+	PLAYER_MONEY = "status", BAG_UPDATE_DELAYED = "status", UPDATE_INVENTORY_DURABILITY = "status", PLAYER_EQUIPMENT_CHANGED = "status",
+	TRAIT_CONFIG_UPDATED = "status", TRAIT_TREE_CURRENCY_INFO_UPDATED = "status",
+	QUEST_LOG_UPDATE = "quests", QUEST_ACCEPTED = "quests", QUEST_REMOVED = "quests", QUEST_TURNED_IN = "quests",
+	TRAINER_SHOW = "trainer", TRAINER_UPDATE = "trainer", TRAINER_SERVICE_INFO_NAME_UPDATE = "trainer", TRAINER_CLOSED = "trainer",
 }
 
 local events = CreateFrame("Frame")
 local heartbeat
 local running, scheduled, debugging = false, false, false
-local payload, nextPage, pageCount = nil, 0, 0
 local sequence, messageId = math.random(0, 255), math.random(0, 255)
-local lastPaint = 0
-local stats = { paints = 0, changes = 0, slowest = 0 }
+local lastPaint, lastQuestRead = 0, -math.huge
+local stats = { paints = 0, changes = 0, slowest = 0, slowestRead = 0 }
+
+-- One message per thing: the character, the status, the list of quests, and each quest. A change only
+-- resends what changed. `order` is also the order of importance.
+local messages, order = {}, {}
+local stale = {} -- parts to read again before the next paint
+local questKeys, name, level = {}, nil, nil
+local current -- the quest message whose pages are being shown
+local rotation = 1
 
 local function say(message, ...) print("|cffa24be0EdgeHUD:|r " .. message:format(...)) end
 
+local function put(key, messageType, payload)
+	local message = messages[key]
+	if not message then
+		message = { type = messageType }
+		messages[key] = message
+	end
+	if message.payload == payload then return end
+	message.payload, message.waiting, message.page = payload, true, 0
+	stats.changes = stats.changes + 1
+	if debugging then say("%s changed: %d bytes, %d page(s)", key, #payload, P.PageCount(payload)) end
+end
+
+-- An error in one of these reads makes that part unavailable and leaves the rest working.
+local function quests()
+	local ok, found = pcall(ns.ReadQuests)
+	return ok and found or nil
+end
+
+local function status()
+	local ok, found = pcall(ns.ReadStatus, name, level)
+	return ok and found or { name = name }
+end
+
+local function readQuests()
+	local found = quests()
+	put("quest list", P.QUEST_LIST, P.EncodeQuestList(name, found))
+	local kept = {}
+	order = { "character", "status", "quest list" }
+	for _, quest in ipairs(found or {}) do
+		local key = questKeys[quest.id] or "quest " .. quest.id
+		questKeys[quest.id], kept[key] = key, true
+		put(key, P.QUEST, P.EncodeQuest(quest))
+		order[#order + 1] = key
+	end
+	for id, key in pairs(questKeys) do
+		if not kept[key] then questKeys[id], messages[key] = nil, nil end
+	end
+end
+
+local function read()
+	local started = debugprofilestop()
+	local now = GetTime()
+	if stale.character then
+		stale.character = nil
+		local state = ns.ReadState()
+		if state.name ~= name then stale.status, stale.quests = true, true end
+		name, level = state.name, state.level
+		put("character", P.CHARACTER, P.EncodeCharacter(state))
+	end
+	if stale.status then
+		stale.status = nil
+		put("status", P.STATUS, P.EncodeStatus(status()))
+	end
+	-- The biggest read, and its event can come many times in a row.
+	if stale.quests and now - lastQuestRead >= QUEST_INTERVAL then
+		stale.quests, lastQuestRead = nil, now
+		readQuests()
+	end
+	stats.slowestRead = math.max(stats.slowestRead, debugprofilestop() - started)
+end
+
+-- XP and status may cut in between the pages of a quest; apart from that a message is finished first.
+local function pick()
+	for i = 1, 2 do
+		local message = messages[order[i]]
+		if message and message.waiting then return message end
+	end
+	if current and current.waiting and messages[current.key] == current then return current end
+	for _, key in ipairs(order) do
+		local message = messages[key]
+		if message and message.waiting then
+			message.key = key
+			return message
+		end
+	end
+end
+
 local schedule
 
-local function paint()
+local function paint(message)
 	local started = debugprofilestop()
+	if message.page == 0 then
+		messageId = (messageId + 1) % 256
+		message.id = messageId
+	end
 	sequence = (sequence + 1) % 256
-	Strip.Paint(payload, P.CHARACTER, messageId, nextPage, sequence)
-	nextPage = nextPage + 1
+	Strip.Paint(message.payload, message.type, message.id, message.page, sequence)
+	message.page = message.page + 1
+	if message.page >= P.PageCount(message.payload) then message.waiting, message.page = false, 0 end
+	if message.key then current = message end -- only quest messages have one
 	lastPaint = GetTime()
 	stats.paints = stats.paints + 1
 	stats.slowest = math.max(stats.slowest, debugprofilestop() - started)
-	-- A message that needs several pages shows them one after another.
-	if nextPage < pageCount then schedule() end
-end
-
-local function begin(newPayload)
-	payload, nextPage, pageCount = newPayload, 0, P.PageCount(newPayload)
-	messageId = (messageId + 1) % 256
-	paint()
 end
 
 local function update()
 	scheduled = false
 	if not running then return end
-	if payload and nextPage < pageCount then return paint() end
-	local current = P.EncodeCharacter(ns.ReadState())
-	if current ~= payload then
-		stats.changes = stats.changes + 1
-		if debugging then say("sending %d bytes in %d page(s)", #current, P.PageCount(current)) end
-		begin(current)
-	end
+	read()
+	local message = pick()
+	if message then paint(message) end
+	if stale.quests or pick() then schedule() end
 end
 
 function schedule()
 	if scheduled or not running then return end
 	scheduled = true
-	C_Timer.After(math.max(0, lastPaint + MIN_INTERVAL - GetTime()), update)
+	-- Never in the middle of the event itself, and never more than four paints a second.
+	C_Timer.After(math.max(0.05, lastPaint + MIN_INTERVAL - GetTime()), update)
 end
 
 local function beat()
-	if scheduled or GetTime() - lastPaint < MIN_INTERVAL then return end
-	-- Reads everything again as well, in case a change came without an event.
-	begin(P.EncodeCharacter(ns.ReadState()))
+	-- Reads again as well, in case a change came without an event.
+	stale.character, stale.status = true, true
+	if GetTime() - lastQuestRead >= QUEST_RECHECK then stale.quests = true end
+	if messages.character then messages.character.waiting = true end
+	-- Repeats a little of the rest each time, for a companion that started later or missed a frame.
+	for _ = 1, math.min(REFRESH_PER_BEAT, #order - 1) do
+		rotation = rotation % (#order - 1) + 1
+		local message = messages[order[rotation + 1]]
+		if message then message.waiting = true end
+	end
+	schedule()
 end
 
 local function start()
@@ -70,7 +167,9 @@ local function start()
 	running = true
 	Strip.SetShown(true)
 	-- Registering an event the client doesn't know is an error; the heartbeat covers for a missing one.
-	for _, event in ipairs(EVENTS) do pcall(events.RegisterEvent, events, event) end
+	for event in pairs(EVENTS) do pcall(events.RegisterEvent, events, event) end
+	stale.character, stale.status, stale.quests = true, true, true
+	order = { "character", "status", "quest list" }
 	heartbeat = C_Timer.NewTicker(HEARTBEAT, beat)
 	schedule()
 end
@@ -78,21 +177,38 @@ end
 local function stop()
 	if not running then return end
 	running = false
-	for _, event in ipairs(EVENTS) do pcall(events.UnregisterEvent, events, event) end
+	for event in pairs(EVENTS) do pcall(events.UnregisterEvent, events, event) end
 	heartbeat:Cancel()
-	payload, nextPage, pageCount = nil, 0, 0
+	messages, order, questKeys, current = {}, {}, {}, nil
 	Strip.SetShown(false)
 end
 
 events:RegisterEvent("PLAYER_LOGIN")
 events:SetScript("OnEvent", function(_, event)
-	if event ~= "PLAYER_LOGIN" then return schedule() end
+	local part = EVENTS[event]
+	if part == "trainer" then
+		local ok, changed = pcall(ns.OnTrainerEvent, event)
+		if not (ok and changed) then return end
+		part = "status"
+	end
+	if part == "all" then stale.character, stale.status, stale.quests = true, true, true
+	elseif part then stale[part] = true end
+	if part then return schedule() end
 	if type(EdgeHUDDB) ~= "table" then EdgeHUDDB = {} end
+	if type(EdgeHUDCharDB) ~= "table" then EdgeHUDCharDB = {} end
 	if EdgeHUDDB.enabled == nil then EdgeHUDDB.enabled = true end
 	if EdgeHUDDB.enabled then start() end
 end)
 
 local FIELDS = { "name", "realm", "class", "level", "xp", "xpMax", "rested", "zone", "subzone", "levelCap" }
+local STATUS_FIELDS = { "money", "freeSlots", "totalSlots", "durability", "broken", "talentPoints", "trainerVisited", "trainerReady", "trainerNext" }
+
+local function list(values, fields)
+	for _, field in ipairs(fields) do
+		local value = values[field]
+		print(("   %s: %s"):format(field, value == nil and "unavailable" or tostring(value)))
+	end
+end
 
 local commands = {
 	on = function()
@@ -106,12 +222,14 @@ local commands = {
 		say("off.")
 	end,
 	status = function()
-		say("%s. %d paints, %d changes, slowest paint %.2f ms.", running and "On" or "Off", stats.paints, stats.changes, stats.slowest)
+		say("%s. %d paints, %d changes, slowest paint %.2f ms, slowest read %.2f ms.", running and "On" or "Off",
+			stats.paints, stats.changes, stats.slowest, stats.slowestRead)
 		local state = ns.ReadState()
-		for _, field in ipairs(FIELDS) do
-			local value = state[field]
-			print(("   %s: %s"):format(field, value == nil and "unavailable" or tostring(value)))
-		end
+		name, level = state.name, state.level
+		list(state, FIELDS)
+		list(status(), STATUS_FIELDS)
+		local found = quests()
+		print("   quests: " .. (found and #found or "unavailable"))
 	end,
 	debug = function()
 		debugging = not debugging
