@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+	<head>
+		<meta charset="UTF-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>EdgeHUD</title>
+		<link rel="icon" type="image/svg+xml" href="resources/icon.svg" />
+		<link rel="stylesheet" href="hud.css" />
+	</head>
+	<body data-status="connecting">
+		<main id="hud">
+			<section class="who">
+				<div class="level">
+					<span class="label" id="levelLabel">Level</span>
+					<span class="level-number" id="level"></span>
+				</div>
+				<div class="identity">
+					<div class="name" id="name"></div>
+					<div class="class" id="class"></div>
+					<div class="zone" id="zone"></div>
+					<div class="subzone" id="subzone"></div>
+				</div>
+			</section>
+
+			<button class="card" id="paceCard" type="button">
+				<span class="label" id="paceLabel"></span>
+				<span class="figure" id="pace"></span>
+				<span class="note" id="paceOther"></span>
+			</button>
+
+			<section class="card">
+				<span class="label">Time to level</span>
+				<span class="figure" id="timeToLevel"></span>
+				<span class="note" id="toGo"></span>
+			</section>
+
+			<section class="card">
+				<span class="label">This session</span>
+				<span class="figure" id="sessionXp"></span>
+				<span class="note" id="sessionTime"></span>
+				<button class="reset" id="reset" type="button">Reset session</button>
+			</section>
+
+			<section class="xp">
+				<div class="xp-text">
+					<span class="xp-percent" id="percent"></span>
+					<span class="xp-amount" id="xpAmount"></span>
+					<span class="xp-rested" id="rested"></span>
+				</div>
+				<div class="bar">
+					<div class="bar-rested" id="barRested"></div>
+					<div class="bar-xp" id="barXp"></div>
+					<div class="bar-ticks"></div>
+				</div>
+			</section>
+		</main>
+
+		<div class="banner" id="banner" role="status"></div>
+		<div class="notice" role="status">
+			<div class="notice-title" id="noticeTitle"></div>
+			<div class="notice-text" id="noticeText"></div>
+		</div>
+		<div class="simulated" id="simulated" hidden>Simulator</div>
+		<script src="hud.js"></script>
+	</body>
+</html>

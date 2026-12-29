@@ -1,0 +1,157 @@
+using System.Net;
+using System.Net.WebSockets;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using EdgeHud.Companion.Capture;
+using EdgeHud.Core;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.FileProviders;
+using Microsoft.Extensions.Hosting;
+
+namespace EdgeHud.Companion;
+
+/// <summary>Serves the HUD page, its WebSocket and the debug page, on 127.0.0.1 only.</summary>
+public static class HudServer
+{
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
+    {
+        Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase) },
+    };
+
+    private static volatile string? _lastRefusedOrigin;
+    private static int _clients;
+
+    public static int Clients => _clients;
+
+    public static WebApplication Build(Settings settings, IStripSource source)
+    {
+        var builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions { ContentRootPath = AppContext.BaseDirectory });
+        builder.WebHost.ConfigureKestrel(k => k.Listen(IPAddress.Loopback, settings.Port));
+        builder.Services.AddSingleton(new HudEngine(TimeProvider.System));
+        builder.Services.AddSingleton(source);
+        builder.Services.AddSingleton<CaptureLoop>();
+        builder.Services.AddHostedService(s => s.GetRequiredService<CaptureLoop>());
+        builder.Services.Configure<HostOptions>(o => o.ShutdownTimeout = TimeSpan.FromSeconds(2));
+
+        var app = builder.Build();
+        app.Use(async (context, next) =>
+        {
+            if (IsLocal(context.Request, settings.Port)) await next();
+            else context.Response.StatusCode = StatusCodes.Status403Forbidden;
+        });
+        app.UseWebSockets(new WebSocketOptions { KeepAliveInterval = TimeSpan.FromSeconds(15) });
+        var files = new PhysicalFileProvider(Path.Combine(AppContext.BaseDirectory, "wwwroot"));
+        app.UseDefaultFiles(new DefaultFilesOptions { FileProvider = files });
+        app.UseStaticFiles(new StaticFileOptions
+        {
+            FileProvider = files,
+            OnPrepareResponse = c => c.Context.Response.Headers.CacheControl = "no-cache",
+        });
+
+        var engine = app.Services.GetRequiredService<HudEngine>();
+        var loop = app.Services.GetRequiredService<CaptureLoop>();
+        var simulator = source as Simulator;
+
+        app.Map("/ws", async (HttpContext context) =>
+        {
+            if (!context.WebSockets.IsWebSocketRequest)
+            {
+                context.Response.StatusCode = StatusCodes.Status400BadRequest;
+                return;
+            }
+            using var socket = await context.WebSockets.AcceptWebSocketAsync();
+            Interlocked.Increment(ref _clients);
+            try
+            {
+                await Talk(socket, engine, simulator is not null, app.Lifetime.ApplicationStopping, context.RequestAborted);
+            }
+            finally
+            {
+                Interlocked.Decrement(ref _clients);
+            }
+        });
+
+        app.MapGet("/api/debug", () =>
+        {
+            var debug = loop.Debug;
+            return Results.Json(new
+            {
+                view = engine.View(),
+                stats = engine.Stats(),
+                capture = new { debug.Detail, debug.CapturesPerSecond, debug.CaptureMilliseconds },
+                image = debug.Image is { } i ? new { i.Width, i.Height, i.Bgra } : null,
+                clients = Clients,
+                lastRefusedOrigin = _lastRefusedOrigin,
+                simulatorActions = simulator is null ? null : Simulator.Actions,
+            }, Json);
+        });
+        app.MapPost("/api/simulate/{action}", (string action) =>
+        {
+            if (simulator is null || !Simulator.Actions.Contains(action)) return Results.NotFound();
+            simulator.Do(action);
+            return Results.NoContent();
+        });
+        return app;
+    }
+
+    /// <summary>
+    /// Any website can try to reach a local port. The Host check stops DNS rebinding and the Origin
+    /// check stops pages other than ours. Packaged widgets run from local files, hence file://.
+    /// </summary>
+    private static bool IsLocal(HttpRequest request, int port)
+    {
+        string[] hosts = [$"127.0.0.1:{port}", $"localhost:{port}"];
+        if (!hosts.Contains(request.Host.Value, StringComparer.OrdinalIgnoreCase)) return false;
+        var origin = request.Headers.Origin.ToString();
+        if (origin is "" or "file://" || hosts.Any(h => origin.Equals($"http://{h}", StringComparison.OrdinalIgnoreCase)))
+            return true;
+        _lastRefusedOrigin = origin;
+        return false;
+    }
+
+    private static async Task Talk(WebSocket socket, HudEngine engine, bool simulated, CancellationToken stopping, CancellationToken aborted)
+    {
+        using var ended = CancellationTokenSource.CreateLinkedTokenSource(stopping, aborted);
+        var listening = Listen(socket, engine, ended);
+        try
+        {
+            using var timer = new PeriodicTimer(TimeSpan.FromMilliseconds(250));
+            byte[] last = [];
+            var ticksSinceSend = 0;
+            do
+            {
+                var view = engine.View();
+                // The age only matters once data is stale; leaving it out keeps unchanged messages identical.
+                if (view.Status != HudStatus.Stale) view = view with { AgeSeconds = null };
+                var message = JsonSerializer.SerializeToUtf8Bytes(new { simulated, view.Status, view.AgeSeconds, view.Character, view.Rates }, Json);
+                // At least once a second, so the page can tell a quiet moment from a dead connection.
+                if (++ticksSinceSend < 4 && message.AsSpan().SequenceEqual(last)) continue;
+                await socket.SendAsync(message, WebSocketMessageType.Text, true, ended.Token);
+                last = message;
+                ticksSinceSend = 0;
+            } while (await timer.WaitForNextTickAsync(ended.Token));
+        }
+        catch (Exception e) when (e is OperationCanceledException or WebSocketException) { }
+        ended.Cancel();
+        await listening;
+    }
+
+    private static async Task Listen(WebSocket socket, HudEngine engine, CancellationTokenSource ended)
+    {
+        var buffer = new byte[256];
+        try
+        {
+            while (true)
+            {
+                var received = await socket.ReceiveAsync(buffer, ended.Token);
+                if (received.MessageType == WebSocketMessageType.Close) break;
+                if (received.EndOfMessage && buffer.AsSpan(0, received.Count).SequenceEqual("resetSession"u8)) engine.ResetSession();
+            }
+        }
+        catch (Exception e) when (e is OperationCanceledException or WebSocketException) { }
+        ended.Cancel();
+    }
+}
