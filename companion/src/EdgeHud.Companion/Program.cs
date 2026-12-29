@@ -24,7 +24,9 @@ internal static class Program
             return;
         }
 
-        IStripSource source = new Simulator(TimeProvider.System);
+        IStripSource source = settings.Simulate
+            ? new Simulator(TimeProvider.System)
+            : new GameStripSource(settings.CaptureMethod, settings.GameProcess);
         using var server = HudServer.Build(settings, source);
         try
         {

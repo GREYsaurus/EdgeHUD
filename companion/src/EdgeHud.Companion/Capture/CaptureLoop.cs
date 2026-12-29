@@ -36,7 +36,7 @@ public sealed class CaptureLoop(IStripSource source, HudEngine engine) : Backgro
                 engine.SetGameRunning(result.GameRunning);
                 if (result.Image is { } image)
                 {
-                    engine.Process(image, result.X, result.Y);
+                    source.Decoded(engine.Process(image, result.X, result.Y));
                     count++;
                 }
                 busy += Stopwatch.GetElapsedTime(started);

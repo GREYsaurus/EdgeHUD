@@ -11,6 +11,9 @@
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="Vortice.Direct3D11" Version="3.*" />
+  </ItemGroup>
+  <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <ProjectReference Include="..\EdgeHud.Core\EdgeHud.Core.csproj" />
     <Content Include="wwwroot\**" CopyToOutputDirectory="PreserveNewest" />

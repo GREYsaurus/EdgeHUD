@@ -9,4 +9,7 @@ public sealed record CaptureResult(bool GameRunning, PixelImage? Image, int X, i
 public interface IStripSource : IDisposable
 {
     CaptureResult Capture();
+
+    /// <summary>Tells the source how the last image decoded.</summary>
+    void Decoded(Reject result) { }
 }

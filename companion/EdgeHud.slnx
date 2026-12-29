@@ -4,6 +4,7 @@
     <Project Path="src/EdgeHud.Core/EdgeHud.Core.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/FakeGame/FakeGame.csproj" />
     <Project Path="tests/EdgeHud.Tests/EdgeHud.Tests.csproj" />
   </Folder>
 </Solution>
