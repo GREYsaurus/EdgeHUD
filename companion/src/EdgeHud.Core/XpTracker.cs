@@ -2,7 +2,8 @@ namespace EdgeHud.Core;
 
 /// <param name="SessionPerHour">Null until a minute of play has been seen.</param>
 /// <param name="TimeToLevel">Null when there is no recent pace to base it on.</param>
-public sealed record XpRates(long SessionXp, TimeSpan SessionTime, double? SessionPerHour, double? RecentPerHour, TimeSpan? TimeToLevel);
+/// <param name="SessionMoney">Copper gained or, when negative, spent. Null when the money is unknown.</param>
+public sealed record XpRates(long SessionXp, TimeSpan SessionTime, double? SessionPerHour, double? RecentPerHour, TimeSpan? TimeToLevel, long? SessionMoney);
 
 /// <summary>
 /// XP per hour for one character. Time runs on a play clock that skips long gaps without XP,
@@ -21,6 +22,7 @@ public sealed class XpTracker
     private long _total;
     private (int Level, long Xp, long Max)? _last;
     private bool _awaitingNewMax;
+    private long? _firstMoney, _money;
 
     public void Add(CharacterSnapshot s, DateTimeOffset now)
     {
@@ -73,6 +75,12 @@ public sealed class XpTracker
         return Math.Max(0, last.Max - last.Xp) + xp;
     }
 
+    public void AddMoney(long copper)
+    {
+        _firstMoney ??= copper;
+        _money = copper;
+    }
+
     /// <summary>Starts the session over. The next snapshot is the new starting point.</summary>
     public void Reset()
     {
@@ -82,6 +90,7 @@ public sealed class XpTracker
         _last = null;
         _awaitingNewMax = false;
         _lastSeen = null;
+        _firstMoney = _money = null;
     }
 
     public XpRates Rates()
@@ -97,6 +106,6 @@ public sealed class XpTracker
         var pace = recent > 0 ? recent : session;
         if (_last is { } last && pace > 0 && last.Max > last.Xp)
             toLevel = TimeSpan.FromHours((last.Max - last.Xp) / pace.Value);
-        return new XpRates(_total, _played, session, recent, toLevel);
+        return new XpRates(_total, _played, session, recent, toLevel, _money - _firstMoney);
     }
 }

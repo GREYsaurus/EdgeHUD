@@ -23,7 +23,11 @@
 
 	const $ = id => document.getElementById(id);
 	const number = new Intl.NumberFormat("en-US");
+	const QUESTS_PER_PAGE = 6;
+	const OBJECTIVES_SHOWN = 4;
 	let paceMode = "recent";
+	let questPage = 0;
+	let questsShown = "";
 	let last = null;
 	let socket = null;
 	let silenceTimer = 0;
@@ -39,6 +43,14 @@
 
 	const known = value => value !== null && value !== undefined;
 	const amount = value => number.format(Math.round(value));
+
+	// Copper to "4g 82s"; the smallest coins only show while there is nothing bigger.
+	function coins(copper) {
+		const [gold, silver] = [Math.floor(copper / 10000), Math.floor(copper / 100) % 100];
+		if (gold >= 1000) return `${amount(gold)}g`;
+		if (gold) return `${gold}g ${silver}s`;
+		return silver ? `${silver}s ${copper % 100}c` : `${copper}c`;
+	}
 
 	function duration(seconds) {
 		const minutes = Math.max(1, Math.round(seconds / 60));
@@ -96,15 +108,90 @@
 		set("pace", !rates || (!hasXp && !atCap) ? null : known(main) ? amount(main) : "–");
 		$("paceOther").textContent = known(other) ? `${otherName}: ${amount(other)}` : rates ? "Needs a minute of play" : "";
 
-		set("sessionXp", rates ? `${amount(rates.sessionXp)}` : null);
-		$("sessionTime").textContent = rates ? `XP in ${seconds(rates.sessionTime) < 60 ? "under a minute" : duration(seconds(rates.sessionTime))}` : "";
+		set("sessionXp", rates ? amount(rates.sessionXp) : null);
+		$("sessionTime").textContent = rates ? `in ${seconds(rates.sessionTime) < 60 ? "under a minute" : duration(seconds(rates.sessionTime))}` : "";
+		set("sessionPace", !rates ? null : known(session) ? amount(session) : "–");
+		set("recentPace", !rates ? null : known(recent) ? amount(recent) : "–");
+		const earned = rates && rates.sessionMoney;
+		$("sessionMoneyLabel").textContent = earned < 0 ? "Gold spent" : "Gold gained";
+		set("sessionMoney", known(earned) ? coins(Math.abs(earned)) : null);
+	}
+
+	// A null state means the addon hasn't sent it yet, which is not the same as unavailable.
+	function showVitals(v) {
+		function row(id, text, attention) {
+			set(id, v ? text : "–");
+			$(id).parentElement.classList.toggle("attention", Boolean(v && attention));
+		}
+		const s = v || {};
+		row("money", known(s.money) ? coins(s.money) : null, false);
+		row("bags", known(s.freeSlots) ? known(s.totalSlots) ? `${s.freeSlots} of ${s.totalSlots}` : s.freeSlots : null, s.freeSlots <= 3 && known(s.freeSlots));
+		row("durability", s.brokenItems > 0 ? `${s.brokenItems} broken` : known(s.lowestDurability) ? `${s.lowestDurability}%` : null,
+			s.brokenItems > 0 || (known(s.lowestDurability) && s.lowestDurability <= 25));
+		row("talents", known(s.talentPoints) ? s.talentPoints ? `${s.talentPoints} to spend` : "All spent" : null, s.talentPoints > 0);
+		row("trainer", s.trainerVisited === false ? "Visit once" : !known(s.trainerReady) ? null
+			: s.trainerReady ? `${s.trainerReady} to learn` : known(s.trainerNextLevel) ? `At level ${s.trainerNextLevel}` : "Up to date", s.trainerReady > 0);
+	}
+
+	function element(className, text) {
+		const e = document.createElement("div");
+		e.className = className;
+		e.textContent = text;
+		return e;
+	}
+
+	function questCard(q) {
+		const card = element(`quest${q.failed ? " failed" : q.ready ? " ready" : ""}`, "");
+		card.append(element("quest-title", `${known(q.level) ? `[${q.level}] ` : ""}${known(q.title) ? q.title : "Unavailable"}`));
+		if (q.failed) card.append(element("quest-state", "Failed"));
+		else if (q.ready) card.append(element("quest-state", "Ready to turn in"));
+		else if (!q.objectives.length) card.append(element("quest-state", "Nothing to count"));
+		// Unfinished ones first, so the ones that matter are never behind "more".
+		const objectives = [...q.objectives].sort((a, b) => a.finished - b.finished);
+		const room = OBJECTIVES_SHOWN - (q.failed || q.ready ? 1 : 0);
+		const shown = objectives.length > room ? objectives.slice(0, room - 1) : objectives;
+		for (const o of shown) {
+			const line = element(`objective${o.finished ? " finished" : ""}`, o.text);
+			line.style.setProperty("--share", o.finished ? 1 : o.needed ? Math.min(1, o.done / o.needed) : 0);
+			card.append(line);
+		}
+		if (shown.length < objectives.length) card.append(element("quest-state", `${objectives.length - shown.length} more`));
+		return card;
+	}
+
+	function showQuests(log) {
+		const quests = log && log.known ? log.known : [];
+		const ready = quests.filter(q => q.ready && !q.failed);
+		$("questsReady").textContent = ready.length ? `${ready.length} ready` : "";
+		const sorted = [...ready, ...quests.filter(q => q.ready !== true || q.failed)];
+		const pages = Math.max(1, Math.ceil(sorted.length / QUESTS_PER_PAGE));
+		questPage = Math.min(questPage, pages - 1);
+
+		$("questGrid").hidden = !sorted.length;
+		$("questsEmpty").hidden = sorted.length > 0;
+		$("questsEmpty").textContent = !log ? "Waiting for the quest log" : !log.known ? "Quest log unavailable"
+			: log.total ? "Reading the quest log" : "No quests in your log";
+		$("pager").hidden = pages === 1;
+		$("pageText").textContent = `${questPage + 1} of ${pages}`;
+		$("pageUp").disabled = questPage === 0;
+		$("pageDown").disabled = questPage === pages - 1;
+
+		const page = sorted.slice(questPage * QUESTS_PER_PAGE, (questPage + 1) * QUESTS_PER_PAGE);
+		const key = JSON.stringify(page);
+		if (key === questsShown) return;
+		questsShown = key;
+		$("questGrid").replaceChildren(...page.map(questCard));
 	}
 
 	function render() {
 		if (!last) return;
 		showStatus(last.status);
 		$("simulated").hidden = !last.simulated;
-		if (last.character) showCharacter(last.character, last.rates);
+		if (last.character) {
+			showCharacter(last.character, last.rates);
+			showVitals(last.vitals);
+			showQuests(last.quests);
+		}
 		if (last.status === "stale") $("banner").textContent = `Not live. Last update ${ago(last.ageSeconds)}`;
 	}
 
@@ -138,6 +225,18 @@
 		paceMode = paceMode === "recent" ? "session" : "recent";
 		render();
 	});
+
+	for (const tab of document.querySelectorAll(".tab"))
+		tab.addEventListener("click", () => {
+			$("hud").dataset.tab = tab.dataset.tab;
+			for (const other of document.querySelectorAll(".tab")) other.setAttribute("aria-selected", String(other === tab));
+			disarmReset();
+		});
+	for (const [id, step] of [["pageUp", -1], ["pageDown", 1]])
+		$(id).addEventListener("click", () => {
+			questPage = Math.max(0, questPage + step);
+			render();
+		});
 
 	function disarmReset() {
 		clearTimeout(resetTimer);

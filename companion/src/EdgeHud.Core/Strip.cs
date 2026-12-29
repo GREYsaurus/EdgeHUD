@@ -120,22 +120,18 @@ public static class StripRenderer
 /// <summary>Joins pages back into whole messages.</summary>
 public sealed class MessageAssembler
 {
-    private readonly byte[]?[] _pages = new byte[]?[Protocol.MaxPages];
-    private (byte Type, byte Id, byte Count)? _current;
+    // One per message type: XP can cut in between two pages of a long quest.
+    private readonly Dictionary<byte, (byte Id, byte[]?[] Pages)> _partial = [];
 
     /// <summary>The finished message, or null while pages are missing.</summary>
     public byte[]? Add(Frame frame)
     {
         if (frame.PageCount == 1) return frame.Payload;
-        var key = (frame.Type, frame.MessageId, frame.PageCount);
-        if (_current != key)
-        {
-            _current = key;
-            Array.Clear(_pages);
-        }
-        _pages[frame.Page] = frame.Payload;
-        if (_pages.Take(frame.PageCount).Any(p => p is null)) return null;
-        _current = null;
-        return [.. _pages.Take(frame.PageCount).SelectMany(p => p!)];
+        if (!_partial.TryGetValue(frame.Type, out var partial) || partial.Id != frame.MessageId || partial.Pages.Length != frame.PageCount)
+            _partial[frame.Type] = partial = (frame.MessageId, new byte[]?[frame.PageCount]);
+        partial.Pages[frame.Page] = frame.Payload;
+        if (partial.Pages.Any(p => p is null)) return null;
+        _partial.Remove(frame.Type);
+        return [.. partial.Pages.SelectMany(p => p!)];
     }
 }

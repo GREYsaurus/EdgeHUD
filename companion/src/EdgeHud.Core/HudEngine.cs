@@ -11,7 +11,12 @@ public enum HudStatus
     Stale,
 }
 
-public sealed record HudView(HudStatus Status, double? AgeSeconds, CharacterSnapshot? Character, XpRates? Rates);
+/// <param name="Total">Quests in the log. Those not in <paramref name="Known"/> are still on their way.</param>
+/// <param name="Known">In log order. Null when the log could not be read.</param>
+public sealed record QuestLogView(int Total, IReadOnlyList<QuestSnapshot>? Known);
+
+/// <param name="Vitals">Null until the addon has sent it, like <paramref name="Quests"/>.</param>
+public sealed record HudView(HudStatus Status, double? AgeSeconds, CharacterSnapshot? Character, XpRates? Rates, StatusSnapshot? Vitals, QuestLogView? Quests);
 
 public sealed record DecodeStats(long Captures, long Accepted, long Repeats, IReadOnlyDictionary<Reject, long> Rejected, byte? Sequence, Reject LastResult);
 
@@ -32,6 +37,9 @@ public sealed class HudEngine(TimeProvider clock)
     private DateTimeOffset _lastFresh;
     private CharacterSnapshot? _character;
     private XpTracker? _tracker;
+    private StatusSnapshot? _vitals;
+    private QuestListSnapshot? _questList;
+    private readonly Dictionary<uint, QuestSnapshot> _quests = [];
 
     public void SetGameRunning(bool running)
     {
@@ -43,6 +51,7 @@ public sealed class HudEngine(TimeProvider clock)
                 _character = null;
                 _tracker = null;
                 _sequence = null;
+                ForgetDetails();
             }
             _gameRunning = running;
         }
@@ -69,23 +78,61 @@ public sealed class HudEngine(TimeProvider clock)
     private Reject Accept(Frame frame)
     {
         var message = _assembler.Add(frame);
-        if (message is not null && frame.Type == Protocol.CharacterMessage)
-        {
-            if (Protocol.DecodeCharacter(message) is not { } character) return Reject.BadPayload;
-            var now = clock.GetUtcNow();
-            _character = character;
-            _tracker = null;
-            if (character.Name is { Length: > 0 } name)
-            {
-                var key = $"{name}-{character.Realm}";
-                if (!_trackers.TryGetValue(key, out _tracker)) _trackers[key] = _tracker = new XpTracker();
-                _tracker.Add(character, now);
-            }
-        }
+        if (message is not null && !Take(frame.Type, message)) return Reject.BadPayload;
         _accepted++;
         _sequence = frame.Sequence;
         _lastFresh = clock.GetUtcNow();
         return Reject.None;
+    }
+
+    private bool Take(byte type, byte[] message)
+    {
+        switch (type)
+        {
+            case Protocol.CharacterMessage:
+                if (Protocol.DecodeCharacter(message) is not { } character) return false;
+                if (Differs(_character?.Name, character.Name) || Differs(_character?.Realm, character.Realm)) ForgetDetails();
+                _character = character;
+                _tracker = null;
+                if (character.Name is { Length: > 0 } name)
+                {
+                    var key = $"{name}-{character.Realm}";
+                    if (!_trackers.TryGetValue(key, out _tracker)) _trackers[key] = _tracker = new XpTracker();
+                    _tracker.Add(character, clock.GetUtcNow());
+                }
+                return true;
+            case Protocol.StatusMessage:
+                if (Protocol.DecodeStatus(message) is not { } vitals) return false;
+                if (!IsCurrent(vitals.Owner)) return true;
+                _vitals = vitals;
+                if (vitals.Money is { } money) _tracker?.AddMoney(money);
+                return true;
+            case Protocol.QuestMessage:
+                if (Protocol.DecodeQuest(message) is not { } quest) return false;
+                _quests[quest.Id] = quest;
+                return true;
+            case Protocol.QuestListMessage:
+                if (Protocol.DecodeQuestList(message) is not { } list) return false;
+                if (!IsCurrent(list.Owner)) return true;
+                _questList = list;
+                foreach (var gone in _quests.Keys.Except(list.Ids ?? []).ToList()) _quests.Remove(gone);
+                return true;
+            default:
+                return true; // from a newer addon
+        }
+    }
+
+    /// <summary>A hidden name says nothing about who it is.</summary>
+    private static bool Differs(string? before, string? now) => before is not null && now is not null && before != now;
+
+    /// <summary>After a character switch a missed frame could leave the previous character on display.</summary>
+    private bool IsCurrent(string? owner) => _character is { } c && c.Name == owner;
+
+    private void ForgetDetails()
+    {
+        _vitals = null;
+        _questList = null;
+        _quests.Clear();
     }
 
     public void ResetSession()
@@ -94,6 +141,7 @@ public sealed class HudEngine(TimeProvider clock)
         {
             _tracker?.Reset();
             if (_character is { } c) _tracker?.Add(c, _lastFresh);
+            if (_vitals?.Money is { } money) _tracker?.AddMoney(money);
         }
     }
 
@@ -101,12 +149,19 @@ public sealed class HudEngine(TimeProvider clock)
     {
         lock (_lock)
         {
-            if (!_gameRunning) return new HudView(HudStatus.NotRunning, null, null, null);
-            if (_character is null) return new HudView(HudStatus.Waiting, null, null, null);
+            if (!_gameRunning) return new HudView(HudStatus.NotRunning, null, null, null, null, null);
+            if (_character is null) return new HudView(HudStatus.Waiting, null, null, null, null, null);
             var age = clock.GetUtcNow() - _lastFresh;
-            return new HudView(age > StaleAfter ? HudStatus.Stale : HudStatus.Live, age.TotalSeconds, _character, _tracker?.Rates());
+            return new HudView(age > StaleAfter ? HudStatus.Stale : HudStatus.Live, age.TotalSeconds, _character, _tracker?.Rates(), _vitals, Quests());
         }
     }
+
+    private QuestLogView? Quests() => _questList switch
+    {
+        null => null,
+        { Ids: null } => new QuestLogView(0, null),
+        { Ids: { } ids } => new QuestLogView(ids.Count, [.. ids.Where(_quests.ContainsKey).Select(id => _quests[id])]),
+    };
 
     public DecodeStats Stats()
     {

@@ -14,10 +14,10 @@ public static class Protocol
     public const int FrameBytes = (Columns * Rows - ReferenceCells) * 3 / 8;
     public const int HeaderBytes = 7, CrcBytes = 2;
     public const int MaxPayload = FrameBytes - HeaderBytes - CrcBytes;
-    public const int MaxPages = 32, MaxTextBytes = 48;
+    public const int MaxPages = 32, MaxTextBytes = 48, MaxObjectiveBytes = 80, MaxQuests = 60;
 
     public const byte Version = 1;
-    public const byte CharacterMessage = 1;
+    public const byte CharacterMessage = 1, StatusMessage = 2, QuestMessage = 3, QuestListMessage = 4;
 
     /// <summary>Black, white, red, green, blue, cyan, magenta, yellow. Bit 2 is red, bit 0 is blue.</summary>
     public static ReadOnlySpan<byte> References => [0b000, 0b111, 0b100, 0b010, 0b001, 0b011, 0b101, 0b110];
@@ -77,65 +77,201 @@ public static class Protocol
                 new Frame((byte)(firstSequence + i), type, messageId, (byte)i, (byte)pages, chunk))];
     }
 
-    public static byte[] EncodeCharacter(CharacterSnapshot s)
+    /// <summary>Builds a field list. A null value is left out, which reads back as null.</summary>
+    private sealed class FieldWriter
     {
-        var output = new List<byte>();
-        void Text(byte id, string? value)
+        private readonly List<byte> _bytes = [];
+
+        public byte[] Bytes => [.. _bytes];
+
+        public static byte[] Cut(string text, int limit)
         {
-            if (value is null) return;
-            var bytes = Encoding.UTF8.GetBytes(value);
-            var n = Math.Min(bytes.Length, MaxTextBytes);
-            while (n > 0 && n < bytes.Length && (bytes[n] & 0xC0) == 0x80) n--;
-            output.Add(id);
-            output.Add((byte)n);
-            output.AddRange(bytes.AsSpan(0, n));
-        }
-        void U8(byte id, int? value)
-        {
-            if (value is { } v) output.AddRange([id, 1, (byte)v]);
-        }
-        void U32(byte id, long? value)
-        {
-            if (value is { } v) output.AddRange([id, 4, (byte)(v >> 24), (byte)(v >> 16), (byte)(v >> 8), (byte)v]);
+            var bytes = Encoding.UTF8.GetBytes(text);
+            if (bytes.Length <= limit) return bytes;
+            var n = limit;
+            while (n > 0 && (bytes[n] & 0xC0) == 0x80) n--;
+            return bytes[..n];
         }
 
-        Text(1, s.Name);
-        Text(2, s.Realm);
-        Text(3, s.Class);
-        U8(4, s.Level);
-        U32(5, s.Xp);
-        U32(6, s.XpMax);
-        U32(7, s.Rested);
-        Text(8, s.Zone);
-        Text(9, s.Subzone);
-        U8(10, s.LevelCap);
-        return [.. output];
+        public void Raw(byte id, byte[] value) => _bytes.AddRange([id, (byte)value.Length, .. value]);
+
+        public void Text(byte id, string? value)
+        {
+            if (value is not null) Raw(id, Cut(value, MaxTextBytes));
+        }
+
+        public void U8(byte id, int? value)
+        {
+            if (value is { } v) Raw(id, [(byte)Math.Clamp(v, 0, 255)]);
+        }
+
+        public void U32(byte id, long? value)
+        {
+            if (value is { } v) Raw(id, BigEndian((uint)Math.Clamp(v, 0, uint.MaxValue)));
+        }
+
+        public static byte[] BigEndian(uint value)
+        {
+            var bytes = new byte[4];
+            BinaryPrimitives.WriteUInt32BigEndian(bytes, value);
+            return bytes;
+        }
+    }
+
+    /// <summary>Null when the field list itself is malformed.</summary>
+    private static List<(byte Id, byte[] Value)>? ReadFields(ReadOnlySpan<byte> payload)
+    {
+        var fields = new List<(byte, byte[])>();
+        while (payload.Length > 0)
+        {
+            if (payload.Length < 2 || payload.Length < 2 + payload[1]) return null;
+            fields.Add((payload[0], payload.Slice(2, payload[1]).ToArray()));
+            payload = payload[(2 + payload[1])..];
+        }
+        return fields;
+    }
+
+    private static string Text(byte[] value) => Encoding.UTF8.GetString(value);
+    private static uint U32(byte[] value) => BinaryPrimitives.ReadUInt32BigEndian(value);
+
+    public static byte[] EncodeCharacter(CharacterSnapshot s)
+    {
+        var w = new FieldWriter();
+        w.Text(1, s.Name);
+        w.Text(2, s.Realm);
+        w.Text(3, s.Class);
+        w.U8(4, s.Level);
+        w.U32(5, s.Xp);
+        w.U32(6, s.XpMax);
+        w.U32(7, s.Rested);
+        w.Text(8, s.Zone);
+        w.Text(9, s.Subzone);
+        w.U8(10, s.LevelCap);
+        return w.Bytes;
     }
 
     /// <summary>Null when the field list itself is malformed.</summary>
     public static CharacterSnapshot? DecodeCharacter(ReadOnlySpan<byte> payload)
     {
+        if (ReadFields(payload) is not { } fields) return null;
         var s = new CharacterSnapshot();
-        while (payload.Length > 0)
-        {
-            if (payload.Length < 2 || payload.Length < 2 + payload[1]) return null;
-            var value = payload.Slice(2, payload[1]);
-            switch (payload[0])
+        foreach (var (id, value) in fields)
+            s = id switch
             {
-                case 1: s = s with { Name = Encoding.UTF8.GetString(value) }; break;
-                case 2: s = s with { Realm = Encoding.UTF8.GetString(value) }; break;
-                case 3: s = s with { Class = Encoding.UTF8.GetString(value) }; break;
-                case 4 when value.Length == 1: s = s with { Level = value[0] }; break;
-                case 5 when value.Length == 4: s = s with { Xp = BinaryPrimitives.ReadUInt32BigEndian(value) }; break;
-                case 6 when value.Length == 4: s = s with { XpMax = BinaryPrimitives.ReadUInt32BigEndian(value) }; break;
-                case 7 when value.Length == 4: s = s with { Rested = BinaryPrimitives.ReadUInt32BigEndian(value) }; break;
-                case 8: s = s with { Zone = Encoding.UTF8.GetString(value) }; break;
-                case 9: s = s with { Subzone = Encoding.UTF8.GetString(value) }; break;
-                case 10 when value.Length == 1: s = s with { LevelCap = value[0] }; break;
-            }
-            payload = payload[(2 + payload[1])..];
-        }
+                1 => s with { Name = Text(value) },
+                2 => s with { Realm = Text(value) },
+                3 => s with { Class = Text(value) },
+                4 when value.Length == 1 => s with { Level = value[0] },
+                5 when value.Length == 4 => s with { Xp = U32(value) },
+                6 when value.Length == 4 => s with { XpMax = U32(value) },
+                7 when value.Length == 4 => s with { Rested = U32(value) },
+                8 => s with { Zone = Text(value) },
+                9 => s with { Subzone = Text(value) },
+                10 when value.Length == 1 => s with { LevelCap = value[0] },
+                _ => s,
+            };
         return s;
+    }
+
+    public static byte[] EncodeStatus(StatusSnapshot s)
+    {
+        var w = new FieldWriter();
+        w.Text(1, s.Owner);
+        w.U32(2, s.Money);
+        w.U8(3, s.FreeSlots);
+        w.U8(4, s.TotalSlots);
+        w.U8(5, s.LowestDurability);
+        w.U8(6, s.BrokenItems);
+        w.U8(7, s.TalentPoints);
+        w.U8(8, s.TrainerVisited is { } visited ? visited ? 1 : 0 : null);
+        w.U8(9, s.TrainerReady);
+        w.U8(10, s.TrainerNextLevel);
+        return w.Bytes;
+    }
+
+    /// <summary>Null when the field list itself is malformed.</summary>
+    public static StatusSnapshot? DecodeStatus(ReadOnlySpan<byte> payload)
+    {
+        if (ReadFields(payload) is not { } fields) return null;
+        var s = new StatusSnapshot();
+        foreach (var (id, value) in fields)
+            s = id switch
+            {
+                1 => s with { Owner = Text(value) },
+                2 when value.Length == 4 => s with { Money = U32(value) },
+                3 when value.Length == 1 => s with { FreeSlots = value[0] },
+                4 when value.Length == 1 => s with { TotalSlots = value[0] },
+                5 when value.Length == 1 => s with { LowestDurability = value[0] },
+                6 when value.Length == 1 => s with { BrokenItems = value[0] },
+                7 when value.Length == 1 => s with { TalentPoints = value[0] },
+                8 when value.Length == 1 => s with { TrainerVisited = value[0] != 0 },
+                9 when value.Length == 1 => s with { TrainerReady = value[0] },
+                10 when value.Length == 1 => s with { TrainerNextLevel = value[0] },
+                _ => s,
+            };
+        return s;
+    }
+
+    public static byte[] EncodeQuest(QuestSnapshot q)
+    {
+        var w = new FieldWriter();
+        w.U32(1, q.Id);
+        w.Text(2, q.Title);
+        w.U8(3, q.Level);
+        w.U8(4, (q.Ready ? 1 : 0) | (q.Failed ? 2 : 0));
+        foreach (var o in q.Objectives)
+        {
+            var value = new byte[5];
+            BinaryPrimitives.WriteUInt16BigEndian(value, (ushort)Math.Clamp(o.Done, 0, ushort.MaxValue));
+            BinaryPrimitives.WriteUInt16BigEndian(value.AsSpan(2), (ushort)Math.Clamp(o.Needed, 0, ushort.MaxValue));
+            value[4] = (byte)(o.Finished ? 1 : 0);
+            w.Raw(5, [.. value, .. FieldWriter.Cut(o.Text, MaxObjectiveBytes)]);
+        }
+        return w.Bytes;
+    }
+
+    /// <summary>Null when the field list is malformed or has no quest id.</summary>
+    public static QuestSnapshot? DecodeQuest(ReadOnlySpan<byte> payload)
+    {
+        if (ReadFields(payload) is not { } fields) return null;
+        var q = new QuestSnapshot();
+        var objectives = new List<QuestObjective>();
+        foreach (var (id, value) in fields)
+            switch (id)
+            {
+                case 1 when value.Length == 4: q = q with { Id = U32(value) }; break;
+                case 2: q = q with { Title = Text(value) }; break;
+                case 3 when value.Length == 1: q = q with { Level = value[0] }; break;
+                case 4 when value.Length == 1: q = q with { Ready = (value[0] & 1) != 0, Failed = (value[0] & 2) != 0 }; break;
+                case 5 when value.Length >= 5:
+                    objectives.Add(new QuestObjective(Text(value[5..]), BinaryPrimitives.ReadUInt16BigEndian(value),
+                        BinaryPrimitives.ReadUInt16BigEndian(value.AsSpan(2)), value[4] != 0));
+                    break;
+            }
+        return q.Id == 0 ? null : q with { Objectives = objectives };
+    }
+
+    public static byte[] EncodeQuestList(QuestListSnapshot list)
+    {
+        var w = new FieldWriter();
+        w.Text(1, list.Owner);
+        if (list.Ids is { } ids) w.Raw(2, [.. ids.Take(MaxQuests).SelectMany(id => FieldWriter.BigEndian(id))]);
+        return w.Bytes;
+    }
+
+    /// <summary>Null when the field list itself is malformed.</summary>
+    public static QuestListSnapshot? DecodeQuestList(ReadOnlySpan<byte> payload)
+    {
+        if (ReadFields(payload) is not { } fields) return null;
+        var list = new QuestListSnapshot(null, null);
+        foreach (var (id, value) in fields)
+            list = id switch
+            {
+                1 => list with { Owner = Text(value) },
+                2 when value.Length % 4 == 0 => list with { Ids = [.. value.Chunk(4).Select(U32)] },
+                _ => list,
+            };
+        return list;
     }
 }
 
@@ -155,5 +291,39 @@ public sealed record CharacterSnapshot
     public string? Subzone { get; init; }
     public int? LevelCap { get; init; }
 }
+
+/// <summary>Things to keep an eye on. Null means the game did not let the addon read it.</summary>
+public sealed record StatusSnapshot
+{
+    /// <summary>The character's name, so another character's values are never mixed in.</summary>
+    public string? Owner { get; init; }
+    /// <summary>In copper.</summary>
+    public long? Money { get; init; }
+    public int? FreeSlots { get; init; }
+    public int? TotalSlots { get; init; }
+    /// <summary>Percent, of the most worn item.</summary>
+    public int? LowestDurability { get; init; }
+    public int? BrokenItems { get; init; }
+    public int? TalentPoints { get; init; }
+    /// <summary>What the trainer teaches is only known after the addon has seen the trainer's list once.</summary>
+    public bool? TrainerVisited { get; init; }
+    public int? TrainerReady { get; init; }
+    public int? TrainerNextLevel { get; init; }
+}
+
+public sealed record QuestObjective(string Text, int Done, int Needed, bool Finished);
+
+public sealed record QuestSnapshot
+{
+    public uint Id { get; init; }
+    public string? Title { get; init; }
+    public int? Level { get; init; }
+    public bool Ready { get; init; }
+    public bool Failed { get; init; }
+    public IReadOnlyList<QuestObjective> Objectives { get; init; } = [];
+}
+
+/// <summary>Which quests are in the log, in order. Null ids mean the log could not be read.</summary>
+public sealed record QuestListSnapshot(string? Owner, IReadOnlyList<uint>? Ids);
 
 public enum Reject { None, NoStrip, WrongVersion, BadLength, BadChecksum, BadPayload }

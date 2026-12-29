@@ -28,6 +28,8 @@
 			<div><h2>Rejected frames</h2><table id="rejected"></table></div>
 			<div><h2>Decoded values</h2><table id="values"></table></div>
 			<div><h2>XP</h2><table id="rates"></table></div>
+			<div><h2>Vitals</h2><table id="vitals"></table></div>
+			<div><h2>Quests</h2><table id="quests"></table></div>
 		</div>
 		<script>
 			const $ = id => document.getElementById(id);
@@ -66,6 +68,10 @@
 					fill("rejected", rejected.length ? rejected : [["None", ""]]);
 					fill("values", d.view.character ? Object.entries(d.view.character) : [["No data", ""]]);
 					fill("rates", d.view.rates ? Object.entries(d.view.rates).map(([k, v]) => [k, v ?? "not yet"]) : [["No data", ""]]);
+					fill("vitals", d.view.vitals ? Object.entries(d.view.vitals) : [["No data", ""]]);
+					const log = d.view.quests;
+					fill("quests", !log ? [["No data", ""]] : !log.known ? [["Quest log", null]] : [["In the log", log.total],
+						...log.known.map(q => [q.id, `${q.title}${q.ready ? " (ready)" : ""}${q.failed ? " (failed)" : ""}: ${q.objectives.map(o => o.text).join(", ") || "no objectives"}`])]);
 					if (d.simulatorActions && $("simulator").hidden) {
 						$("simulator").hidden = false;
 						for (const action of d.simulatorActions) {

@@ -8,51 +8,91 @@
 		<link rel="stylesheet" href="hud.css" />
 	</head>
 	<body data-status="connecting">
-		<main id="hud">
-			<section class="who">
-				<div class="level">
-					<span class="label" id="levelLabel">Level</span>
-					<span class="level-number" id="level"></span>
-				</div>
-				<div class="identity">
-					<div class="name" id="name"></div>
-					<div class="class" id="class"></div>
-					<div class="zone" id="zone"></div>
-					<div class="subzone" id="subzone"></div>
-				</div>
-			</section>
+		<main id="hud" data-tab="overview">
+			<nav class="tabs" role="tablist" aria-label="Views">
+				<button class="tab" type="button" role="tab" data-tab="overview" aria-selected="true">Overview</button>
+				<button class="tab" type="button" role="tab" data-tab="quests" aria-selected="false">Quests<span class="tab-note" id="questsReady"></span></button>
+				<button class="tab" type="button" role="tab" data-tab="session" aria-selected="false">Session</button>
+			</nav>
 
-			<button class="card" id="paceCard" type="button">
-				<span class="label" id="paceLabel"></span>
-				<span class="figure" id="pace"></span>
-				<span class="note" id="paceOther"></span>
-			</button>
+			<div class="view overview">
+				<section class="who">
+					<div class="level">
+						<span class="label" id="levelLabel">Level</span>
+						<span class="level-number" id="level"></span>
+					</div>
+					<div class="identity">
+						<div class="name" id="name"></div>
+						<div class="class" id="class"></div>
+						<div class="zone" id="zone"></div>
+						<div class="subzone" id="subzone"></div>
+					</div>
+				</section>
 
-			<section class="card">
-				<span class="label">Time to level</span>
-				<span class="figure" id="timeToLevel"></span>
-				<span class="note" id="toGo"></span>
-			</section>
+				<button class="card" id="paceCard" type="button">
+					<span class="label" id="paceLabel"></span>
+					<span class="figure" id="pace"></span>
+					<span class="note" id="paceOther"></span>
+				</button>
 
-			<section class="card">
-				<span class="label">This session</span>
-				<span class="figure" id="sessionXp"></span>
-				<span class="note" id="sessionTime"></span>
-				<button class="reset" id="reset" type="button">Reset session</button>
-			</section>
+				<section class="card">
+					<span class="label">Time to level</span>
+					<span class="figure" id="timeToLevel"></span>
+					<span class="note" id="toGo"></span>
+				</section>
 
-			<section class="xp">
-				<div class="xp-text">
-					<span class="xp-percent" id="percent"></span>
-					<span class="xp-amount" id="xpAmount"></span>
-					<span class="xp-rested" id="rested"></span>
+				<dl class="card vitals" id="vitals">
+					<div><dt>Gold</dt><dd id="money"></dd></div>
+					<div><dt>Free bag slots</dt><dd id="bags"></dd></div>
+					<div><dt>Durability</dt><dd id="durability"></dd></div>
+					<div><dt>Talent points</dt><dd id="talents"></dd></div>
+					<div><dt>Class trainer</dt><dd id="trainer"></dd></div>
+				</dl>
+
+				<section class="xp">
+					<div class="xp-text">
+						<span class="xp-percent" id="percent"></span>
+						<span class="xp-amount" id="xpAmount"></span>
+						<span class="xp-rested" id="rested"></span>
+					</div>
+					<div class="bar">
+						<div class="bar-rested" id="barRested"></div>
+						<div class="bar-xp" id="barXp"></div>
+						<div class="bar-ticks"></div>
+					</div>
+				</section>
+			</div>
+
+			<div class="view quests">
+				<div class="quest-grid" id="questGrid"></div>
+				<div class="empty" id="questsEmpty"></div>
+				<div class="pager" id="pager">
+					<button class="button" id="pageUp" type="button" aria-label="Previous quests">&#9650;</button>
+					<span class="label" id="pageText"></span>
+					<button class="button" id="pageDown" type="button" aria-label="More quests">&#9660;</button>
 				</div>
-				<div class="bar">
-					<div class="bar-rested" id="barRested"></div>
-					<div class="bar-xp" id="barXp"></div>
-					<div class="bar-ticks"></div>
-				</div>
-			</section>
+			</div>
+
+			<div class="view session">
+				<section class="card">
+					<span class="label">XP this session</span>
+					<span class="figure" id="sessionXp"></span>
+					<span class="note" id="sessionTime"></span>
+				</section>
+				<section class="card">
+					<span class="label">XP/hour, session</span>
+					<span class="figure" id="sessionPace"></span>
+				</section>
+				<section class="card">
+					<span class="label">XP/hour, last 15 min</span>
+					<span class="figure" id="recentPace"></span>
+				</section>
+				<section class="card">
+					<span class="label" id="sessionMoneyLabel">Gold gained</span>
+					<span class="figure" id="sessionMoney"></span>
+				</section>
+				<button class="button reset" id="reset" type="button">Reset session</button>
+			</div>
 		</main>
 
 		<div class="banner" id="banner" role="status"></div>

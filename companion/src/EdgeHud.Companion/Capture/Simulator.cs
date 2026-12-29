@@ -9,7 +9,7 @@ namespace EdgeHud.Companion.Capture;
 public sealed class Simulator(TimeProvider clock) : IStripSource
 {
     public static readonly string[] Actions =
-        ["levelUp", "reload", "switchCharacter", "freeze", "cover", "corrupt", "closeGame", "hideValues", "levelCap", "resume"];
+        ["levelUp", "reload", "switchCharacter", "freeze", "cover", "corrupt", "closeGame", "hideValues", "levelCap", "lowSupplies", "manyQuests", "noQuests", "resume"];
 
     private const int LevelCap = 60;
     private const int ImageWidth = Protocol.StripWidth + 40, ImageHeight = Protocol.StripHeight + 16, X = 20, Y = 8;
@@ -25,12 +25,20 @@ public sealed class Simulator(TimeProvider clock) : IStripSource
         new() { Name = "Brindlemoor", Realm = "Simulated", Class = "PALADIN", Level = 7, Xp = 900, XpMax = 4_500, Rested = 0, Zone = "Westfall", Subzone = "Sentinel Hill", LevelCap = LevelCap },
     ];
 
+    private readonly StatusSnapshot[] _status =
+    [
+        new() { Owner = "Thornwick", Money = 48_231, FreeSlots = 11, TotalSlots = 52, LowestDurability = 78, BrokenItems = 0, TalentPoints = 0, TrainerVisited = true, TrainerReady = 0, TrainerNextLevel = 24 },
+        new() { Owner = "Brindlemoor", Money = 912, FreeSlots = 5, TotalSlots = 28, LowestDurability = 94, BrokenItems = 0, TalentPoints = 0, TrainerVisited = false },
+    ];
+    private readonly List<QuestSnapshot>[] _quests = [Log(6), Log(2)];
+
     private int _active;
     private string? _condition;
     private DateTimeOffset _conditionEnds = DateTimeOffset.MaxValue, _nextGain, _nextPaint, _nextPlace;
     private byte _sequence, _messageId;
     private byte[]? _painted;
     private readonly Queue<Frame> _pages = new();
+    private int _refresh;
 
     public void Do(string action)
     {
@@ -50,9 +58,15 @@ public sealed class Simulator(TimeProvider clock) : IStripSource
                     _sequence = (byte)_random.Next(256);
                     break;
                 case "freeze" or "cover" or "corrupt" or "closeGame" or "hideValues": _condition = action; break;
+                case "lowSupplies":
+                    _status[_active] = _status[_active] with { FreeSlots = 1, LowestDurability = 0, BrokenItems = 2, TalentPoints = 3, TrainerVisited = true, TrainerReady = 4 };
+                    break;
+                case "manyQuests": _quests[_active] = Log(20); break;
+                case "noQuests": _quests[_active] = []; break;
                 case "levelCap": c = c with { Level = LevelCap, Xp = 0, XpMax = 0, Rested = 0 }; break;
             }
             _nextPaint = now;
+            _refresh = 0;
         }
     }
 
@@ -91,7 +105,7 @@ public sealed class Simulator(TimeProvider clock) : IStripSource
         ref var c = ref _characters[_active];
         if (now >= _nextGain)
         {
-            if (_nextGain != default && c.XpMax > 0) Gain(ref c, _random.Next(120, 260));
+            if (_nextGain != default && c.XpMax > 0) Kill(ref c);
             _nextGain = now.AddSeconds(_random.Next(4, 14));
             _nextPaint = now;
         }
@@ -106,12 +120,57 @@ public sealed class Simulator(TimeProvider clock) : IStripSource
         }
         if (_pages.Count == 0 && now >= _nextPaint)
         {
-            var shown = _condition == "hideValues" ? new CharacterSnapshot { Level = c.Level, LevelCap = LevelCap } : c;
-            foreach (var page in Protocol.Paginate(Protocol.EncodeCharacter(shown), Protocol.CharacterMessage, ++_messageId, 0))
-                _pages.Enqueue(page);
+            var hidden = _condition == "hideValues";
+            Send(Protocol.CharacterMessage, Protocol.EncodeCharacter(hidden ? new CharacterSnapshot { Level = c.Level, LevelCap = LevelCap } : c));
+            // Everything once, then only the odd refresh, like the addon.
+            if (_refresh++ % 5 == 0)
+            {
+                var quests = _quests[_active];
+                Send(Protocol.StatusMessage, Protocol.EncodeStatus(hidden ? new StatusSnapshot() : _status[_active]));
+                Send(Protocol.QuestListMessage, Protocol.EncodeQuestList(hidden ? new QuestListSnapshot(null, null) : new QuestListSnapshot(c.Name, [.. quests.Select(q => q.Id)])));
+                if (!hidden) foreach (var quest in quests) Send(Protocol.QuestMessage, Protocol.EncodeQuest(quest));
+            }
             _nextPaint = now.AddSeconds(2);
         }
         if (_pages.TryDequeue(out var frame)) _painted = Protocol.EncodeFrame(frame with { Sequence = ++_sequence });
+    }
+
+    private void Send(byte type, byte[] payload)
+    {
+        foreach (var page in Protocol.Paginate(payload, type, ++_messageId, 0)) _pages.Enqueue(page);
+    }
+
+    private void Kill(ref CharacterSnapshot c)
+    {
+        Gain(ref c, _random.Next(120, 260));
+        var status = _status[_active];
+        _status[_active] = status with { Money = status.Money + _random.Next(20, 140) };
+        var quests = _quests[_active];
+        var i = quests.FindIndex(q => !q.Ready && !q.Failed && q.Objectives.Any(o => !o.Finished));
+        if (i >= 0)
+        {
+            var objectives = quests[i].Objectives.ToList();
+            var j = objectives.FindIndex(o => !o.Finished);
+            objectives[j] = Objective(objectives[j].Text.Split(' ', 2)[1], objectives[j].Done + 1, objectives[j].Needed);
+            quests[i] = quests[i] with { Objectives = objectives, Ready = objectives.All(o => o.Finished) };
+        }
+        _refresh = 0;
+    }
+
+    private static QuestObjective Objective(string what, int done, int needed) => new($"{done}/{needed} {what}", done, needed, done >= needed);
+
+    private static List<QuestSnapshot> Log(int count)
+    {
+        QuestSnapshot[] samples =
+        [
+            new() { Title = "The Night Watch", Level = 24, Objectives = [Objective("Skeletal Fiend slain", 8, 15), Objective("Skeletal Horror slain", 3, 15)] },
+            new() { Title = "Worgen in the Woods", Level = 23, Ready = true, Objectives = [Objective("Nightbane Shadow Weaver slain", 6, 6)] },
+            new() { Title = "Raven Hill", Level = 22 },
+            new() { Title = "Gather Rot Blossoms for the Embalmer's Exceptionally Long Recipe", Level = 26, Objectives = [Objective("Rot Blossom", 2, 8), Objective("Vial of Spider Venom", 0, 5), Objective("Zombie Juice", 1, 1), Objective("Gooey Spider Leg", 4, 6), Objective("Skeleton Finger", 7, 10), Objective("Ghoul Fang", 0, 7)] },
+            new() { Title = "The Missing Diplomat", Level = 28, Failed = true, Objectives = [Objective("Escort Bridges to safety", 0, 1)] },
+            new() { Title = "Deliveries to Sven", Level = 21, Ready = true },
+        ];
+        return [.. Enumerable.Range(0, count).Select(i => samples[i % samples.Length] with { Id = (uint)(100 + i) })];
     }
 
     private static void Gain(ref CharacterSnapshot c, long amount)

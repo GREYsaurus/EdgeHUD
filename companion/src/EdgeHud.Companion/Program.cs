@@ -19,7 +19,7 @@ internal static class Program
             .Build()
             .Bind(settings);
 
-        using var single = new Mutex(true, @"Local\EdgeHUD", out var first);
+        using var single = new Mutex(true, $@"Local\EdgeHUD-{settings.Port}", out var first);
         if (!first)
         {
             MessageBox.Show("EdgeHUD is already running. Look for its icon next to the clock.", "EdgeHUD");
