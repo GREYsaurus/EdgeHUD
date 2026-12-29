@@ -1,5 +1,7 @@
 using System.Net;
 using System.Net.WebSockets;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using EdgeHud.Companion.Capture;
@@ -36,10 +38,13 @@ public static class HudServer
         builder.Services.AddHostedService(s => s.GetRequiredService<CaptureLoop>());
         builder.Services.Configure<HostOptions>(o => o.ShutdownTimeout = TimeSpan.FromSeconds(2));
 
+        var keyFile = Path.Combine(AppContext.BaseDirectory, "widget-key.txt");
+        var widgetKey = File.Exists(keyFile) ? File.ReadAllText(keyFile).Trim() : "";
+
         var app = builder.Build();
         app.Use(async (context, next) =>
         {
-            if (IsLocal(context.Request, settings.Port)) await next();
+            if (IsOurs(context.Request, settings.Port, widgetKey)) await next();
             else context.Response.StatusCode = StatusCodes.Status403Forbidden;
         });
         app.UseWebSockets(new WebSocketOptions { KeepAliveInterval = TimeSpan.FromSeconds(15) });
@@ -99,14 +104,18 @@ public static class HudServer
 
     /// <summary>
     /// Any website can try to reach a local port. The Host check stops DNS rebinding and the Origin
-    /// check stops pages other than ours. Packaged widgets run from local files, hence file://.
+    /// check stops pages other than ours. A packaged widget runs from local files, whose origin is "null",
+    /// and a website can produce that too, so the widget also has to show the key it was built with.
     /// </summary>
-    private static bool IsLocal(HttpRequest request, int port)
+    private static bool IsOurs(HttpRequest request, int port, string widgetKey)
     {
         string[] hosts = [$"127.0.0.1:{port}", $"localhost:{port}"];
         if (!hosts.Contains(request.Host.Value, StringComparer.OrdinalIgnoreCase)) return false;
         var origin = request.Headers.Origin.ToString();
-        if (origin is "" or "file://" || hosts.Any(h => origin.Equals($"http://{h}", StringComparison.OrdinalIgnoreCase)))
+        if (origin is "" || hosts.Any(h => origin.Equals($"http://{h}", StringComparison.OrdinalIgnoreCase)))
+            return true;
+        if (origin is ("null" or "file://") && request.Path == "/ws" && widgetKey.Length > 0
+            && CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(request.Query["key"].ToString()), Encoding.UTF8.GetBytes(widgetKey)))
             return true;
         _lastRefusedOrigin = origin;
         return false;

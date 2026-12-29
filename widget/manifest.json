@@ -1,0 +1,14 @@
+{
+  "author": "GREYsaurus",
+  "id": "com.greysaurus.edgehud",
+  "name": "EdgeHUD",
+  "description": "Level, XP and zone from World of Warcraft Forever. Needs the EdgeHUD companion app.",
+  "version": "0.1.0",
+  "preview_icon": "resources/icon.svg",
+  "min_app_version": "5.47",
+  "min_framework_version": "1.0.0",
+  "os": [{ "platform": "windows" }],
+  "supported_devices": [{ "type": "dashboard_lcd" }],
+  "interactive": true,
+  "permissions": [{ "type": "url", "domain": "localhost", "port": 48710 }]
+}

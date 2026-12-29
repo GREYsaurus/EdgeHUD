@@ -1,5 +1,7 @@
 using EdgeHud.Companion.Capture;
+using EdgeHud.Core;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace EdgeHud.Companion;
 
@@ -24,7 +26,7 @@ internal static class Program
             return;
         }
 
-        IStripSource source = settings.Simulate
+        using IStripSource source = settings.Simulate
             ? new Simulator(TimeProvider.System)
             : new GameStripSource(settings.CaptureMethod, settings.GameProcess);
         using var server = HudServer.Build(settings, source);
@@ -37,7 +39,7 @@ internal static class Program
             MessageBox.Show($"EdgeHUD could not open port {settings.Port}. Change Port in appsettings.json.\n\n{e.Message}", "EdgeHUD");
             return;
         }
-        Application.Run();
+        using (var tray = new Tray(server.Services.GetRequiredService<HudEngine>(), settings)) Application.Run(tray);
         server.StopAsync().GetAwaiter().GetResult();
     }
 }

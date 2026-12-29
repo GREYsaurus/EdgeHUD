@@ -2,7 +2,10 @@
 
 (() => {
 	// Served by the companion the page knows its address; packaged as a widget it doesn't.
-	const socketUrl = location.protocol.startsWith("http") ? `ws://${location.host}/ws` : "ws://localhost:48710/ws";
+	const WIDGET_KEY = ""; // filled in by tools/build-widget.ps1
+	const socketUrl = location.protocol.startsWith("http")
+		? `ws://${location.host}/ws`
+		: `ws://localhost:48710/ws?key=${WIDGET_KEY}`;
 	const SILENCE_MS = 3500;
 	const RETRY_MS = 1500;
 
