@@ -2,6 +2,26 @@
 
 Keep the debug view open on another screen: tray icon, **Open debug view**.
 
+## Quests
+- [ ] The Quests tab lists every quest in your log, with the right level and progress
+- [ ] Collapse a header in the quest log: its quests stay on the HUD
+- [ ] Progress in a quest shows within about a second, and so does a finished one ("Ready to turn in")
+- [ ] Accept, abandon and turn in a quest: the list follows
+- [ ] With more than 6 quests: the arrows change the page
+
+## Supplies and reminders
+- [ ] Gold, free bag slots and durability match the game. A quiver or ammo pouch doesn't count
+- [ ] Loot, sell and repair: each shows within a second
+- [ ] Unspent talent points match the talent window. Spend one: it goes down
+- [ ] Class trainer says "Visit once" at first. Open your trainer: it shows the right number of spells
+- [ ] Buy a spell: the number goes down. A cooking or weapon trainer doesn't change it
+- [ ] Level up to one with new spells: the reminder appears
+
+## Tabs
+- [ ] Each tab opens on the first touch, and tapping doesn't stop your character from running
+- [ ] Session: gold gained matches what you earned. Reset session needs two taps
+- [ ] `/edgehud status` after a while: slowest paint and slowest read stay under a millisecond or so
+
 ## First run
 - [ ] `/edgehud status` lists the right values and no Lua error appears
 - [ ] A thin strip shows in the bottom-left corner
@@ -43,6 +63,6 @@ Keep the debug view open on another screen: tray icon, **Open debug view**.
 ## XENEON EDGE
 - [ ] The widget connects. If it doesn't, note **Last refused origin** in the debug view
 - [ ] Everything fits the slot and is readable at arm's length
-- [ ] Tap XP per hour and Reset session: they react on the first touch
+- [ ] Tap XP per hour: it reacts on the first touch
 - [ ] Tap while running with a movement key held. Does the character keep running? If not, the tap took the focus from WoW
 - [ ] Exit the companion: "Companion isn't running". Start it: it reconnects

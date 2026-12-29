@@ -27,7 +27,7 @@ Cells 8 to 395 carry 1164 bits, most significant bit first: 145 frame bytes, 4 b
 |---|---|---|
 | 0 | 1 | Format version, `1` |
 | 1 | 1 | Sequence number. Goes up by one, wrapping at 255, on every paint, heartbeats included |
-| 2 | 1 | Message type. `1` = character. Unknown types are ignored |
+| 2 | 1 | Message type. `1` = character, `2` = status, `3` = quest, `4` = quest list. Unknown types are ignored |
 | 3 | 1 | Message id. All pages of a message share it |
 | 4 | 1 | Page index, from 0 |
 | 5 | 1 | Page count, 1 to 32 |
@@ -37,10 +37,14 @@ Cells 8 to 395 carry 1164 bits, most significant bit first: 145 frame bytes, 4 b
 
 The rest is zero.
 
+Pages of one message are sent in order, but pages of another type can come in between.
+
 ## Payload
 
 A list of fields: id (1 byte), length (1 byte), value. Integers are big-endian, text is UTF-8,
 cut at 48 bytes on a character boundary. Decoders skip ids they don't know.
+
+### Character (1)
 
 | Id | Field | Type |
 |---|---|---|
@@ -57,14 +61,52 @@ cut at 48 bytes on a character boundary. Decoders skip ids they don't know.
 
 **A missing field means the game did not let the addon read it.** The HUD shows it as unavailable.
 
+### Status (2)
+
+| Id | Field | Type |
+|---|---|---|
+| 1 | Character name. The companion ignores the message when it isn't the current character's | text |
+| 2 | Money in copper | u32 |
+| 3 | Free slots in ordinary bags | u8 |
+| 4 | Total slots in ordinary bags | u8 |
+| 5 | Durability of the most worn item in percent, rounded up | u8 |
+| 6 | Broken items | u8 |
+| 7 | Unspent talent points | u8 |
+| 8 | Whether the class trainer's list has been seen, `0` or `1` | u8 |
+| 9 | Spells the trainer can teach now | u8 |
+| 10 | Next level with a new spell. Missing when there is none | u8 |
+
+### Quest (3)
+
+One message per quest, so progress in one quest doesn't resend the others.
+
+| Id | Field | Type |
+|---|---|---|
+| 1 | Quest id | u32 |
+| 2 | Title | text |
+| 3 | Level | u8 |
+| 4 | Flags: `1` ready to turn in, `2` failed | u8 |
+| 5 | An objective, repeated: done (u16), needed (u16), finished (u8), text cut at 80 bytes | |
+
+### Quest list (4)
+
+| Id | Field | Type |
+|---|---|---|
+| 1 | Character name, as in Status | text |
+| 2 | The ids of all quests in log order, u32 each, at most 60 | |
+
+The list decides which quests exist. A quest that isn't in it is forgotten. A list without field 2 means the
+log could not be read; an empty field 2 means the log is empty.
+
 ## Timing
 
 - At most one paint every 0.25 seconds.
-- A paint happens when the data changed, plus a heartbeat every 2 seconds.
+- A paint happens when the data changed, plus a heartbeat every 2 seconds. The heartbeat repeats the
+  character and two of the other messages in turn, so a companion that starts later catches up.
+- Character goes first, then status, then quests.
 - The companion treats data as stale when the sequence number hasn't moved for 6 seconds.
 
 ## Adding data later
 
-New fields for the character get new ids. Bigger or slower data, such as the quest log, gets its
-own message type so it doesn't delay XP. Neither needs a new format version; a change to
+New fields get new ids. Bigger or slower data gets its own message type so it doesn't delay XP. Neither needs a new format version; a change to
 geometry or the frame header does.

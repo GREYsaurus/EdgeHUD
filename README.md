@@ -1,7 +1,7 @@
 # EdgeHUD
 
 A live leveling display for World of Warcraft Forever on a Corsair XENEON EDGE: level, XP, rested XP,
-XP per hour, time to level and zone.
+XP per hour, time to level, zone, quests, gold, bags, durability, and talent and trainer reminders.
 
 ![The HUD, showing simulated data](docs/hud.png)
 
@@ -47,15 +47,22 @@ Use **Windowed** or **Windowed (Fullscreen)** in WoW.
 ## In the game
 
 `/edgehud on`, `off`, `status` or `debug`. The strip is 396 x 9 pixels in the bottom-left corner. It
-also shows up in screenshots and streams, and has your character's name, realm and location in it.
+also shows up in screenshots and streams, and has your character's name, realm, location, gold and quests in it.
+
+The HUD has three tabs: Overview, Quests and Session. Tapping them only changes the HUD.
 
 ## How the numbers work
 
 - **XP per hour** covers the last 15 minutes, or the session. Tap the card to switch.
 - **Time to level** uses the last 15 minutes, or the session when nothing was gained in that time.
 - **The session** is per character. It survives `/reload`, relogging and character switches, starts over
-  after 30 minutes away, and ends when the companion closes. Tap Reset session twice to restart it.
+  after 30 minutes away, and ends when the companion closes. Tap Reset session twice on the Session tab to restart it.
 - Gaps of over a minute without XP while the game can't be read don't count as play time.
+- **Quests** ready to turn in come first. "Nothing to count" is a quest without objectives.
+- **Free bag slots** leaves out quivers and other special bags. **Durability** is your most worn item.
+- **Class trainer** needs you to open your trainer's window once, with the Available and Unavailable filters
+  on. The addon remembers that list per character and counts the spells your level has reached since.
+- **Gold gained** is what you have now minus what you had when the session started.
 - **Unavailable** means the game didn't let the addon read that value.
 - **Not live** means nothing new arrived for 6 seconds: a loading screen, a minimized game, or a problem.
 
