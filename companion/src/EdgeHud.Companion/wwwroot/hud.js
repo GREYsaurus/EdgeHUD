@@ -39,6 +39,13 @@
 	let professionShown = "";
 	let professionId = 0;
 	try { professionId = Number(localStorage.getItem("profession")); } catch { /* not remembered */ }
+	const maps = {}; // the pictures by wing, as data addresses
+	let runInstance = null; // of the dungeon the view was opened for
+	let tabBefore = "overview";
+	let wingChosen = null; // by touch, until the game gives another one away
+	let wingHere = null;
+	let runShown = "";
+	let runClock = null;
 	let last = null;
 	let socket = null;
 	let silenceTimer = 0;
@@ -50,6 +57,11 @@
 		element.textContent = missing ? "Unavailable" : text;
 		element.classList.toggle("unavailable", missing);
 		if (element.classList.contains("figure")) element.classList.toggle("small", element.textContent.length > 8);
+	}
+
+	function clock(total) {
+		const [h, m, s] = [Math.floor(total / 3600), Math.floor(total / 60) % 60, String(total % 60).padStart(2, "0")];
+		return h ? `${h}:${String(m).padStart(2, "0")}:${s}` : `${m}:${s}`;
 	}
 
 	const known = value => value !== null && value !== undefined;
@@ -392,6 +404,111 @@
 			["entry-learn", hasRecipe(s, recipes) === false ? learnText(s, recipes, 1) : ""])) : [entry(false, "", "Nothing after this")]);
 	}
 
+	function openTab(name) {
+		$("hud").dataset.tab = name;
+		for (const tab of document.querySelectorAll(".tab")) tab.setAttribute("aria-selected", String(tab.dataset.tab === name));
+		disarmReset();
+		guideShown = professionShown = runShown = "";
+	}
+
+	// Opens the dungeon view on the way in and goes back on the way out. In between touch decides.
+	function followDungeon(run) {
+		const now = run ? run.instance : null;
+		if (now === runInstance) return;
+		const tab = $("hud").dataset.tab;
+		runInstance = now;
+		wingChosen = wingHere = null;
+		$("dungeonTab").hidden = !run;
+		if (run) {
+			if (tab !== "dungeon") tabBefore = tab;
+			openTab("dungeon");
+		} else if (tab === "dungeon") openTab(tabBefore);
+	}
+
+	function tickRun() {
+		if (!runClock) return;
+		const { started, finishedAfter } = runClock;
+		$("runTimeLabel").textContent = known(finishedAfter) ? "Finished in" : "Since first pull";
+		set("runTime", known(finishedAfter) ? clock(finishedAfter) : known(started) ? clock(Math.max(0, Math.floor(Date.now() / 1000) - started)) : "–");
+	}
+
+	// Shrinks the text in steps until everything fits.
+	function fit(list) {
+		const full = () => list.scrollHeight > list.clientHeight || list.scrollWidth > list.clientWidth;
+		list.classList.remove("tight", "tighter");
+		for (const size of ["tight", "tighter"]) if (full()) list.classList.add(size);
+	}
+
+	function bossRow(boss, number) {
+		const row = document.createElement("li");
+		row.className = `boss${known(boss.killedAfter) ? " dead" : ""}`;
+		const name = element("boss-name", boss.name);
+		if (boss.rare) name.append(element("boss-rare", "rare"));
+		row.append(element("boss-number", number), name, element("boss-time", known(boss.killedAfter) ? clock(boss.killedAfter) : ""));
+		return row;
+	}
+
+	function pin(className, text, spot) {
+		const e = element(`pin ${className}`, text);
+		e.style.left = `${spot.x * 100}%`;
+		e.style.top = `${spot.y * 100}%`;
+		return e;
+	}
+
+	function showDungeon(run, log) {
+		if (!run || $("hud").dataset.tab !== "dungeon") return;
+		if (run.here !== wingHere) {
+			wingHere = run.here;
+			wingChosen = null;
+		}
+		const wing = run.wings.find(w => w.key === (wingChosen || run.here)) || run.wings[0];
+		const quests = log && log.known ? log.known.filter(q => wing && wing.quests.includes(q.id)) : [];
+		runClock = { started: run.started, finishedAfter: wing ? wing.finishedAfter : null };
+		tickRun();
+		const key = JSON.stringify([run, wing && wing.key, quests, !log || log.total, Boolean(wing && maps[wing.key]), innerWidth, innerHeight]);
+		if (key === runShown) return;
+		runShown = key;
+
+		$("runName").textContent = (wing ? wing.name : run.name) || "Dungeon name unavailable";
+		$("runName").disabled = run.wings.length < 2;
+		if (run.wings.length > 1) $("runName").append(element("run-hint", wingChosen || run.here ? "Tap for another wing" : "Tap if it is another wing"));
+		set("runXp", known(run.xp) ? amount(run.xp) : null);
+		set("runMoney", known(run.money) ? coins(run.money) : null);
+
+		const bosses = wing ? wing.bosses : [];
+		$("bossesLabel").textContent = wing ? `Bosses, ${bosses.filter(b => known(b.killedAfter)).length} of ${bosses.length}` : "No boss list for this dungeon";
+		$("bossList").replaceChildren(...bosses.map((b, i) => bossRow(b, i + 1)));
+		document.querySelector(".dungeon").classList.toggle("many", bosses.length > 18);
+		fit($("bossList"));
+
+		// What is still to do comes first.
+		quests.sort((a, b) => a.ready - b.ready);
+		$("runQuestsLabel").textContent = quests.length ? `Quests, ${quests.filter(q => q.ready && !q.failed).length} of ${quests.length} done`
+			: !log ? "Waiting for the quest log" : !log.known ? "Quest log unavailable" : wing ? "No quests for this dungeon in your log" : "Quests are on the Quests tab";
+		const list = $("runQuests");
+		list.replaceChildren(...quests.map(questCard));
+		fit(list);
+		for (let hidden = 1; list.scrollHeight > list.clientHeight && list.childElementCount > 2; hidden++) {
+			if (hidden > 1) list.lastChild.remove();
+			list.lastChild.remove();
+			list.append(element("quest-state", `${hidden} more on the Quests tab`));
+		}
+
+		const map = wing && wing.map && maps[wing.key];
+		$("runMap").hidden = !map;
+		if (!map) return;
+		$("mapPicture").src = map;
+		const box = $("map");
+		const room = getComputedStyle($("runMap"));
+		const [w, h] = [$("runMap").clientWidth - 2 * parseFloat(room.paddingLeft), $("runMap").clientHeight - 2 * parseFloat(room.paddingTop)];
+		const scale = Math.min(w / wing.map.width, h / wing.map.height);
+		box.style.width = `${wing.map.width * scale}px`;
+		box.style.height = `${wing.map.height * scale}px`;
+		// The ones still alive go last, so they are on top.
+		const pins = bosses.map((b, i) => ({ ...b, number: i + 1 })).filter(b => known(b.x)).sort((a, b) => known(b.killedAfter) - known(a.killedAfter));
+		$("mapPins").replaceChildren(...(wing.entrance ? [pin("entrance", "In", wing.entrance)] : []), ...pins.map(b => pin(known(b.killedAfter) ? "dead" : "", b.number, b)));
+	}
+
 	function render() {
 		if (!last) return;
 		showStatus(last.status);
@@ -401,6 +518,8 @@
 			showVitals(last.vitals, last.advice);
 			showQuests(last.quests);
 			showGuide(last.character);
+			followDungeon(last.dungeon);
+			showDungeon(last.dungeon, last.quests);
 			showProfessions(last.professions, last.character.level, last.materials, last.recipes);
 		}
 		if (last.status === "stale") $("banner").textContent = `Not live. Last update ${ago(last.ageSeconds)}`;
@@ -438,6 +557,11 @@
 				professionShown = "";
 				return;
 			}
+			if ("mapOf" in message) {
+				maps[message.mapOf] = message.picture;
+				runShown = "";
+				return;
+			}
 			last = message;
 			render();
 		};
@@ -451,12 +575,17 @@
 
 	for (const tab of document.querySelectorAll(".tab"))
 		tab.addEventListener("click", () => {
-			$("hud").dataset.tab = tab.dataset.tab;
-			for (const other of document.querySelectorAll(".tab")) other.setAttribute("aria-selected", String(other === tab));
-			disarmReset();
-			guideShown = professionShown = "";
+			openTab(tab.dataset.tab);
 			render();
 		});
+	$("runName").addEventListener("click", () => {
+		const wings = last && last.dungeon ? last.dungeon.wings : [];
+		if (wings.length < 2) return;
+		const now = wings.findIndex(w => w.key === (wingChosen || last.dungeon.here));
+		wingChosen = wings[(Math.max(0, now) + 1) % wings.length].key;
+		render();
+	});
+	setInterval(tickRun, 1000);
 	$("talentMode").addEventListener("click", () => {
 		earlyTalents = !earlyTalents;
 		try { localStorage.setItem("talents", earlyTalents ? "early" : "standard"); } catch { /* not remembered */ }

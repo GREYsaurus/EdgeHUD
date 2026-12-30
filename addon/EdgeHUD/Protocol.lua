@@ -10,7 +10,7 @@ ns.Protocol = P
 
 P.COLUMNS, P.ROWS, P.CELL = 132, 3, 3
 P.MARGIN_LEFT = 24
-P.CHARACTER, P.STATUS, P.QUEST, P.QUEST_LIST, P.TRAINER, P.PROFESSIONS, P.MATERIALS, P.RECIPES = 1, 2, 3, 4, 5, 6, 7, 8
+P.CHARACTER, P.STATUS, P.QUEST, P.QUEST_LIST, P.TRAINER, P.PROFESSIONS, P.MATERIALS, P.RECIPES, P.RUN, P.KILLS = 1, 2, 3, 4, 5, 6, 7, 8, 9, 10
 
 -- Black, white, red, green, blue, cyan, magenta, yellow. Bit 2 is red, bit 0 is blue.
 P.REFERENCES = { 0, 7, 4, 2, 1, 3, 5, 6 }
@@ -137,6 +137,21 @@ function P.EncodeRecipes(name, side, known)
 	if side then parts[#parts + 1] = u8(4, side == "Alliance" and 1 or 2) end
 	if known then parts[#parts + 1] = u8(2, #known) end
 	for _, id in ipairs(known or {}) do parts[#parts + 1] = char(3, 4) .. u32bytes(id) end
+	return table.concat(parts)
+end
+
+-- run is nil outside of dungeons. Before the first pull there is no start time.
+function P.EncodeRun(name, run)
+	if not run then return text(1, name) end
+	return text(1, name) .. u32(2, run.id) .. text(3, run.name) .. u32(4, run.map) .. u32(5, run.started) .. u32(6, run.xp) .. u32(7, run.money)
+end
+
+-- What died and how many seconds after the first pull: encounters by id, everything else by the sum of its name.
+function P.EncodeKills(name, run)
+	if not (run and run.started) then return text(1, name) end
+	local parts = { text(1, name), u32(2, run.id), u32(5, run.started) }
+	for _, kill in ipairs(run.kills) do parts[#parts + 1] = char(8, 6) .. u32bytes(kill[1]) .. u16bytes(kill[2]) end
+	for _, kill in ipairs(run.names) do parts[#parts + 1] = char(9, 6) .. u32bytes(kill[1]) .. u16bytes(kill[2]) end
 	return table.concat(parts)
 end
 

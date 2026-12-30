@@ -11,6 +11,16 @@ Keep the debug view open on another screen: tray icon, **Open debug view**.
 
 - [ ] The gold part of the XP bar adds up the finished quests' XP. Turn one in: the purple part grows by that much
 
+## Dungeons
+- [ ] Walk in: the Dungeon tab opens with the right name, bosses and map. Walk out: the tab from before is back
+- [ ] The clock starts with the first pull and matches a stopwatch
+- [ ] Every boss is crossed out within a second or two of dying. Write down any that isn't, and what `/edgehud status` says
+- [ ] XP and gold go up with each kill and look right
+- [ ] Your quests for the dungeon are listed and count along
+- [ ] `/reload`, and die and run back: the run goes on
+- [ ] Scarlet Monastery, Stratholme, Dire Maul and Blackrock Spire: the right wing shows, at the latest after its first boss
+- [ ] Reset the dungeon and go back in: a new run
+
 ## Supplies and reminders
 - [ ] Gold, free bag slots and durability match the game. A quiver or ammo pouch doesn't count
 - [ ] Loot, sell and repair: each shows within a second

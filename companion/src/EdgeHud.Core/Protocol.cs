@@ -17,7 +17,7 @@ public static class Protocol
     public const int MaxPages = 32, MaxTextBytes = 48, MaxObjectiveBytes = 80, MaxQuests = 60;
 
     public const byte Version = 1;
-    public const byte CharacterMessage = 1, StatusMessage = 2, QuestMessage = 3, QuestListMessage = 4, TrainerMessage = 5, ProfessionsMessage = 6, MaterialsMessage = 7, RecipesMessage = 8;
+    public const byte CharacterMessage = 1, StatusMessage = 2, QuestMessage = 3, QuestListMessage = 4, TrainerMessage = 5, ProfessionsMessage = 6, MaterialsMessage = 7, RecipesMessage = 8, RunMessage = 9, KillsMessage = 10;
 
     /// <summary>Black, white, red, green, blue, cyan, magenta, yellow. Bit 2 is red, bit 0 is blue.</summary>
     public static ReadOnlySpan<byte> References => [0b000, 0b111, 0b100, 0b010, 0b001, 0b011, 0b101, 0b110];
@@ -358,6 +358,68 @@ public static class Protocol
         return new RecipesSnapshot(owner, side, known);
     }
 
+    public static byte[] EncodeRun(RunSnapshot run)
+    {
+        var w = new FieldWriter();
+        w.Text(1, run.Owner);
+        w.U32(2, run.Instance);
+        w.Text(3, run.Name);
+        w.U32(4, run.Map);
+        w.U32(5, run.Started);
+        w.U32(6, run.Xp);
+        w.U32(7, run.Money);
+        return w.Bytes;
+    }
+
+    /// <summary>Null when the field list itself is malformed.</summary>
+    public static RunSnapshot? DecodeRun(ReadOnlySpan<byte> payload)
+    {
+        if (ReadFields(payload) is not { } fields) return null;
+        var run = new RunSnapshot();
+        foreach (var (id, value) in fields)
+            run = id switch
+            {
+                1 => run with { Owner = Text(value) },
+                2 when value.Length == 4 => run with { Instance = U32(value) },
+                3 => run with { Name = Text(value) },
+                4 when value.Length == 4 => run with { Map = U32(value) },
+                5 when value.Length == 4 => run with { Started = U32(value) },
+                6 when value.Length == 4 => run with { Xp = U32(value) },
+                7 when value.Length == 4 => run with { Money = U32(value) },
+                _ => run,
+            };
+        return run;
+    }
+
+    public static byte[] EncodeKills(KillsSnapshot kills)
+    {
+        var w = new FieldWriter();
+        w.Text(1, kills.Owner);
+        w.U32(2, kills.Instance);
+        w.U32(5, kills.Started);
+        foreach (var (field, list) in new[] { ((byte)8, kills.Encounters), ((byte)9, kills.Names) })
+            foreach (var k in list) w.Raw(field, [.. FieldWriter.BigEndian((uint)k.Id), (byte)(k.After >> 8), (byte)k.After]);
+        return w.Bytes;
+    }
+
+    /// <summary>Null when the field list itself is malformed.</summary>
+    public static KillsSnapshot? DecodeKills(ReadOnlySpan<byte> payload)
+    {
+        if (ReadFields(payload) is not { } fields) return null;
+        string? owner = null;
+        long? instance = null, started = null;
+        List<Kill> encounters = [], names = [];
+        foreach (var (id, value) in fields)
+            switch (id)
+            {
+                case 1: owner = Text(value); break;
+                case 2 when value.Length == 4: instance = U32(value); break;
+                case 5 when value.Length == 4: started = U32(value); break;
+                case 8 or 9 when value.Length == 6: (id == 8 ? encounters : names).Add(new Kill(U32(value[..4]), value[4] << 8 | value[5])); break;
+            }
+        return new KillsSnapshot(owner, instance, started, encounters, names);
+    }
+
     public static byte[] EncodeQuestList(QuestListSnapshot list)
     {
         var w = new FieldWriter();
@@ -455,6 +517,28 @@ public sealed record MaterialsSnapshot(string? Owner, IReadOnlyList<OwnedItem>? 
 /// <param name="Side">Alliance or Horde. Null when unknown.</param>
 /// <param name="Known">Spell ids of the recipes you know. Null when they could not be read.</param>
 public sealed record RecipesSnapshot(string? Owner, string? Side, IReadOnlyList<long>? Known);
+
+/// <summary>The current dungeon run. No instance means the character isn't in a dungeon.</summary>
+public sealed record RunSnapshot
+{
+    public string? Owner { get; init; }
+    /// <summary>The game's id for the dungeon, or 0 when it is hidden.</summary>
+    public long? Instance { get; init; }
+    public string? Name { get; init; }
+    public long? Map { get; init; }
+    /// <summary>The first pull, in seconds since 1970. Null before it.</summary>
+    public long? Started { get; init; }
+    public long? Xp { get; init; }
+    /// <summary>In copper.</summary>
+    public long? Money { get; init; }
+}
+
+/// <param name="After">Seconds after the first pull.</param>
+public sealed record Kill(long Id, int After);
+
+/// <param name="Encounters">By the game's encounter id.</param>
+/// <param name="Names">Everything that died, by <see cref="DungeonRun.NameSum"/>.</param>
+public sealed record KillsSnapshot(string? Owner, long? Instance, long? Started, IReadOnlyList<Kill> Encounters, IReadOnlyList<Kill> Names);
 
 /// <summary>Which quests are in the log, in order. Null ids mean the log could not be read.</summary>
 public sealed record QuestListSnapshot(string? Owner, IReadOnlyList<uint>? Ids);

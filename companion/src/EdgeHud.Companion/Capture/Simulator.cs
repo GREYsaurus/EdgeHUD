@@ -9,7 +9,7 @@ namespace EdgeHud.Companion.Capture;
 public sealed class Simulator(TimeProvider clock) : IStripSource
 {
     public static readonly string[] Actions =
-        ["levelUp", "reload", "switchCharacter", "freeze", "cover", "corrupt", "closeGame", "hideValues", "levelCap", "lowSupplies", "manyQuests", "noQuests", "skillUp", "resume"];
+        ["levelUp", "reload", "switchCharacter", "freeze", "cover", "corrupt", "closeGame", "hideValues", "levelCap", "lowSupplies", "manyQuests", "noQuests", "skillUp", "enterDungeon", "pull", "killBoss", "leaveDungeon", "resume"];
 
     private const int LevelCap = 60;
     private const int ImageWidth = Protocol.StripWidth + 40, ImageHeight = Protocol.StripHeight + 16, X = 20, Y = 8;
@@ -43,6 +43,14 @@ public sealed class Simulator(TimeProvider clock) : IStripSource
     // Fine Leather Belt and everything after it are still to be learned.
     private static readonly long[] Recipes = [2881, 2152, 3816, 3756, 7751, 7753, 3275, 3276, 3277, 2963, 2385, 2660, 3320];
     private readonly List<QuestSnapshot>[] _quests = [Log(6), Log(2)];
+
+    // Scarlet Monastery has wings, the Deadmines have a boss without an encounter.
+    private static readonly RunSnapshot[] Dungeons = [new() { Instance = 36, Name = "The Deadmines", Map = 291 }, new() { Instance = 189, Name = "Scarlet Monastery", Map = 303 }];
+    private static readonly Kill[][] Bosses =
+        [[new(2741, 0), new(2742, 0), new(DungeonRun.NameSum("Sneed's Shredder"), 0), new(2743, 0), new(2745, 0), new(2744, 0), new(2747, 0)], [new(446, 0), new(447, 0)]];
+    private int _dungeon = -1;
+    private RunSnapshot? _run;
+    private readonly List<Kill> _kills = [];
 
     private int _active;
     private string? _condition;
@@ -79,12 +87,27 @@ public sealed class Simulator(TimeProvider clock) : IStripSource
                     var all = _professions[_active];
                     for (var i = 0; i < all.Count; i++) all[i] = all[i] with { Skill = Math.Min(300, all[i].Skill + 10), Maximum = Math.Max(all[i].Maximum, Math.Min(300, (all[i].Skill + 84) / 75 * 75)) };
                     break;
+                case "enterDungeon":
+                    _dungeon = (_dungeon + 1) % Dungeons.Length;
+                    _run = Dungeons[_dungeon] with { Xp = 0, Money = 0 };
+                    _kills.Clear();
+                    // Quests of the Deadmines and the Library.
+                    _quests[_active] = [.. Log(6).Zip(new uint[] { 214, 166, 168, 1049, 1050, 107 }, (q, id) => q with { Id = id })];
+                    break;
+                case "pull" when _run is not null: Pull(now); break;
+                case "killBoss" when _run is not null && _kills.Count < Bosses[_dungeon].Length:
+                    Pull(now);
+                    _kills.Add(Bosses[_dungeon][_kills.Count] with { After = (int)(now.ToUnixTimeSeconds() - _run.Started!.Value) });
+                    break;
+                case "leaveDungeon": _run = null; break;
                 case "levelCap": c = c with { Level = LevelCap, Xp = 0, XpMax = 0, Rested = 0 }; break;
             }
             _nextPaint = now;
             _refresh = 0;
         }
     }
+
+    private void Pull(DateTimeOffset now) => _run = _run! with { Started = _run.Started ?? now.ToUnixTimeSeconds() };
 
     public CaptureResult Capture()
     {
@@ -143,6 +166,9 @@ public sealed class Simulator(TimeProvider clock) : IStripSource
             {
                 var quests = _quests[_active];
                 Send(Protocol.StatusMessage, Protocol.EncodeStatus(hidden ? new StatusSnapshot() : _status[_active]));
+                Send(Protocol.RunMessage, Protocol.EncodeRun((hidden ? null : _run) is { } run ? run with { Owner = c.Name } : new RunSnapshot { Owner = hidden ? null : c.Name }));
+                // Everything with a small number is an encounter.
+                Send(Protocol.KillsMessage, Protocol.EncodeKills(new(hidden ? null : c.Name, _run?.Instance, _run?.Started, [.. _kills.Where(k => k.Id < 10_000)], [.. _kills.Where(k => k.Id >= 10_000)])));
                 if (!hidden && _status[_active] is { TrainerVisited: true, TrainerReady: var ready })
                     Send(Protocol.TrainerMessage, Protocol.EncodeTrainer(new(c.Name, [.. Spells.Take(ready ?? 0)])));
                 Send(Protocol.ProfessionsMessage, Protocol.EncodeProfessions(hidden ? new ProfessionsSnapshot(null, null) : new ProfessionsSnapshot(c.Name, _professions[_active])));
@@ -163,9 +189,11 @@ public sealed class Simulator(TimeProvider clock) : IStripSource
 
     private void Kill(ref CharacterSnapshot c)
     {
-        Gain(ref c, _random.Next(120, 260));
+        var (xp, money) = (_random.Next(120, 260), _random.Next(20, 140));
+        Gain(ref c, xp);
         var status = _status[_active];
-        _status[_active] = status with { Money = status.Money + _random.Next(20, 140) };
+        _status[_active] = status with { Money = status.Money + money };
+        if (_run?.Started is not null) _run = _run with { Xp = _run.Xp + xp, Money = _run.Money + money };
         var quests = _quests[_active];
         var i = quests.FindIndex(q => !q.Ready && !q.Failed && q.Objectives.Any(o => !o.Finished));
         if (i >= 0)

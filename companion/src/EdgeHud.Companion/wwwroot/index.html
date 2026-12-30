@@ -10,6 +10,7 @@
 	<body data-status="connecting">
 		<main id="hud" data-tab="overview">
 			<nav class="tabs" role="tablist" aria-label="Views">
+				<button class="tab" type="button" role="tab" data-tab="dungeon" id="dungeonTab" aria-selected="false" hidden>Dungeon</button>
 				<button class="tab" type="button" role="tab" data-tab="overview" aria-selected="true">Overview</button>
 				<button class="tab" type="button" role="tab" data-tab="quests" aria-selected="false">Quests<span class="tab-note" id="questsReady"></span></button>
 				<button class="tab" type="button" role="tab" data-tab="session" aria-selected="false">Session</button>
@@ -64,6 +65,29 @@
 						<div class="bar-xp" id="barXp"></div>
 						<div class="bar-ticks"></div>
 					</div>
+				</section>
+			</div>
+
+			<div class="view dungeon">
+				<section class="card run">
+					<button class="run-name" id="runName" type="button"></button>
+					<span class="label" id="runTimeLabel"></span>
+					<span class="run-time" id="runTime"></span>
+					<span class="label">XP gained</span>
+					<span class="run-figure" id="runXp"></span>
+					<span class="label">Gold gained</span>
+					<span class="run-figure" id="runMoney"></span>
+				</section>
+				<section class="card bosses">
+					<span class="label" id="bossesLabel"></span>
+					<ol class="boss-list" id="bossList"></ol>
+				</section>
+				<section class="card run-quests">
+					<span class="label" id="runQuestsLabel"></span>
+					<div class="run-quest-list" id="runQuests"></div>
+				</section>
+				<section class="card run-map" id="runMap">
+					<div class="map" id="map"><img id="mapPicture" alt="" /><div id="mapPins"></div></div>
 				</section>
 			</div>
 

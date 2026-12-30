@@ -31,6 +31,7 @@
 			<div><h2>Vitals</h2><table id="vitals"></table></div>
 			<div><h2>Class trainer</h2><table id="trainer"></table></div>
 			<div><h2>Professions</h2><table id="professions"></table></div>
+			<div><h2>Dungeon</h2><table id="dungeon"></table></div>
 			<div><h2>Materials</h2><table id="materials"></table></div>
 			<div><h2>Recipes</h2><table id="recipes"></table></div>
 			<div><h2>Quests</h2><table id="quests"></table></div>
@@ -79,6 +80,10 @@
 					const professions = d.view.professions;
 					fill("professions", !professions ? [["No data", ""]] : !professions.known ? [["Professions", null]] : professions.known.length
 						? professions.known.map(p => [`${p.name} (${p.id})`, `${p.skill} of ${p.maximum}`]) : [["None learned", ""]]);
+					const run = d.dungeon;
+					fill("dungeon", !run ? [["None", ""]] : [["Name", run.name], ["Id", run.instance], ["First pull", run.started ? new Date(run.started * 1000).toLocaleTimeString() : "Not yet"], ["XP", run.xp], ["Copper", run.money],
+						["Map id", d.view.run.map], ["Wing", run.here || "–"], ["Encounters", (d.view.kills ? d.view.kills.encounters : []).map(k => k.id).join(", ") || "None"],
+						["Kinds of enemies", d.view.kills ? d.view.kills.names.length : 0]]);
 					const materials = d.view.materials;
 					fill("materials", !materials ? [["No data", ""]] : !materials.known ? [["Materials", null]] : materials.known.length
 						? materials.known.map(m => [`Item ${m.id}`, `${m.bags} in bags, ${m.bank} in bank`]) : [["None", ""]]);

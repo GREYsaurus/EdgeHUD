@@ -31,6 +31,17 @@ if arg[1] == "export" then
 	game.fire("TRAINER_SHOW")
 	export("trainer")
 	EdgeHUDCharDB.trainer = nil
+	game.dungeon = { "The Deadmines", 36, 291 }
+	game.fire("PLAYER_ENTERING_WORLD")
+	game.run(1)
+	game.fire("PLAYER_REGEN_DISABLED")
+	game.run(2)
+	game.fire("ENCOUNTER_END", 2741, "Rhahk'Zor", 1, 5, 1)
+	game.fire("CHAT_MSG_COMBAT_XP_GAIN", "Sneed's Shredder dies, you gain 210 experience.")
+	game.player.xp, game.money = game.player.xp + 210, game.money + 55
+	export("dungeon")
+	game.dungeon = nil
+	game.player.xp, game.money = game.player.xp - 210, game.money - 55
 	game.secret = { name = true, class = true, xp = true, zone = true, rested = true, money = true, durability = true, bags = true, talents = true, quests = true, professions = true, items = true, recipes = true }
 	export("hidden")
 	game.secret = {}
@@ -183,6 +194,88 @@ game.secret = {}
 GetProfessions, game.keep = nil, GetProfessions
 check("a client without professions is fine", status():find("professions: unavailable", 1, true) ~= nil and pcall(game.run, 3))
 GetProfessions = game.keep
+
+local function run(expected, name)
+	game.run(1)
+	local text = status():match("dungeon: ([^\n]*)")
+	check(name .. " (" .. text .. ")", text:find(expected, 1, true) ~= nil)
+end
+local function enter(name, id, map)
+	game.dungeon = name and { name, id, map }
+	game.fire("PLAYER_ENTERING_WORLD")
+	game.run(1)
+end
+game.fire("ENCOUNTER_END", 1, "World boss", 1, 5, 1)
+run("none", "no run outside")
+enter("The Deadmines", 36, 291)
+run("The Deadmines (36), map 291, nothing pulled yet, 0 XP, 0 copper, 0 encounters and 0 kinds", "a run starts at the door")
+game.fire("PLAYER_REGEN_DISABLED")
+game.run(10)
+game.player.xp, game.money = game.player.xp + 100, game.money + 30
+game.fire("CHAT_MSG_COMBAT_XP_GAIN", "Defias Miner dies, you gain 100 experience. (+10 group bonus)")
+game.fire("CHAT_MSG_COMBAT_HOSTILE_DEATH", "Defias Miner dies.")
+run("11 s since the first pull, 100 XP, 30 copper, 0 encounters and 1 kinds", "a kill counts once with its XP and money")
+game.fire("ENCOUNTER_START", 2741, "Rhahk'Zor", 1, 5)
+game.fire("ENCOUNTER_END", 2741, "Rhahk'Zor", 1, 5, 0)
+run("0 encounters", "a wipe is no kill")
+game.fire("ENCOUNTER_START", 2741, "Rhahk'Zor", 1, 5)
+game.fire("ENCOUNTER_END", 2741, "Rhahk'Zor", 1, 5, 1)
+game.fire("BOSS_KILL", 2741, "Rhahk'Zor")
+run("1 encounters", "both boss events count one kill")
+game.money = game.money - 500
+game.fire("PLAYER_MONEY")
+game.run(1)
+game.money = game.money + 20
+game.fire("PLAYER_MONEY")
+local kept = game.player.xp
+game.player.level, game.player.xp, game.player.xpMax = 24, 50, 30000
+run(("%d XP, 50 copper"):format(100 + 27400 - kept + 50), "XP goes on over a level-up, spending doesn't count")
+local before = status():match("dungeon: .- pulled?[^,]*") or status():match("first pull, ([^\n]*)")
+game.dead = true
+enter(nil)
+game.player.xp = game.player.xp + 1000
+run("none", "outside the run is hidden")
+game.dead = false
+enter("The Deadmines", 36, 292)
+check("running back from the graveyard goes on without what happened outside", status():find(before, 1, true) ~= nil)
+SlashCmdList.EDGEHUD("off")
+SlashCmdList.EDGEHUD("on")
+run(before, "so does a reload")
+enter(nil)
+enter("The Deadmines", 36, 291)
+game.fire("ENCOUNTER_START", 2741, "Rhahk'Zor", 1, 5)
+run("0 XP, 0 copper, 0 encounters", "a boss that is alive again means a new run")
+enter(nil)
+enter("The Deadmines", 36, 300)
+run("nothing pulled yet", "another door is another run")
+game.fire("PLAYER_REGEN_DISABLED")
+enter(nil)
+game.run(1900)
+enter("The Deadmines", 36, 300)
+run("nothing pulled yet", "so is coming back half an hour later")
+game.fire("PLAYER_REGEN_DISABLED")
+enter(nil)
+game.fire("CHAT_MSG_SYSTEM", "The Deadmines has been reset.")
+enter("The Deadmines", 36, 300)
+run("nothing pulled yet", "so is a reset")
+game.fire("PLAYER_REGEN_DISABLED")
+SlashCmdList.EDGEHUD("newrun")
+run("nothing pulled yet", "newrun starts over")
+enter("Wailing Caverns", 43, 279)
+run("Wailing Caverns (43)", "another dungeon is another run")
+check("secret boss events cause no error", pcall(function()
+	local s = game.secretValue()
+	for _, event in ipairs({ "ENCOUNTER_START", "ENCOUNTER_END", "BOSS_KILL", "CHAT_MSG_COMBAT_XP_GAIN", "CHAT_MSG_COMBAT_HOSTILE_DEATH", "CHAT_MSG_SYSTEM" }) do game.fire(event, s, s, s, s, s) end
+end))
+run("0 encounters and 0 kinds", "and count nothing")
+enter(nil)
+game.secret = { dungeon = true }
+enter("Wailing Caverns", 43, 279)
+run("unavailable (0)", "a secret dungeon has no name")
+game.secret = {}
+for i = 1, 100 do game.fire("CHAT_MSG_COMBAT_HOSTILE_DEATH", "Creature " .. i .. " dies.") end
+run("80 kinds", "the list of enemies has an end")
+enter(nil)
 
 SlashCmdList.EDGEHUD(" OFF ")
 check("off hides the strip and stops the timers", not game.EdgeHUDStrip.shown and EdgeHUDDB.enabled == false and paintsDuring(5) == 0)

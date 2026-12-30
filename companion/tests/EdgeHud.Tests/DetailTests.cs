@@ -216,6 +216,8 @@ public class DetailTests
             Protocol.DecodeProfessions(bytes);
             Protocol.DecodeMaterials(bytes);
             Protocol.DecodeRecipes(bytes);
+            Protocol.DecodeRun(bytes);
+            Protocol.DecodeKills(bytes);
         }
     }
 }

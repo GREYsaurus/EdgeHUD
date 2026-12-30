@@ -19,6 +19,8 @@ local EVENTS = {
 	NEW_RECIPE_LEARNED = "crafting", LEARNED_SPELL_IN_SKILL_LINE = "crafting",
 	QUEST_LOG_UPDATE = "quests", QUEST_ACCEPTED = "quests", QUEST_REMOVED = "quests", QUEST_TURNED_IN = "quests",
 	TRAINER_SHOW = "trainer", TRAINER_UPDATE = "trainer", TRAINER_SERVICE_INFO_NAME_UPDATE = "trainer", TRAINER_CLOSED = "trainer",
+	PLAYER_REGEN_DISABLED = "dungeon", ENCOUNTER_START = "dungeon", ENCOUNTER_END = "dungeon", BOSS_KILL = "dungeon",
+	CHAT_MSG_COMBAT_XP_GAIN = "dungeon", CHAT_MSG_COMBAT_HOSTILE_DEATH = "dungeon", CHAT_MSG_SYSTEM = "dungeon",
 }
 
 local events = CreateFrame("Frame")
@@ -28,8 +30,9 @@ local sequence, messageId = math.random(0, 255), math.random(0, 255)
 local lastPaint, lastQuestRead = 0, -math.huge
 local stats = { paints = 0, changes = 0, slowest = 0, slowestRead = 0 }
 
--- One message per thing: the character, the status, the trainer's spells, the professions, the list of quests, and each quest. A change only
--- resends what changed. `order` is also the order of importance.
+-- One message per thing, and one for each quest. A change only resends what changed. `order` is also the order of importance;
+-- the quests go between the two halves.
+local FIRST, LAST = { "character", "status", "run", "kills", "trainer", "professions", "quest list" }, { "materials", "recipes" }
 local messages, order = {}, {}
 local stale = {} -- parts to read again before the next paint
 local questKeys, name, level = {}, nil, nil
@@ -66,19 +69,28 @@ local function professions()
 	return ok and found or nil
 end
 
+local function dungeon()
+	local ok, run = pcall(ns.CurrentRun)
+	run = ok and run or nil
+	put("run", P.RUN, P.EncodeRun(name, run))
+	put("kills", P.KILLS, P.EncodeKills(name, run))
+end
+
+local function add(keys) for _, key in ipairs(keys) do order[#order + 1] = key end end
+
 local function readQuests()
 	local found = quests()
 	put("quest list", P.QUEST_LIST, P.EncodeQuestList(name, found))
 	local kept = {}
-	order = { "character", "status", "trainer", "professions", "quest list" }
+	order = {}
+	add(FIRST)
 	for _, quest in ipairs(found or {}) do
 		local key = questKeys[quest.id] or "quest " .. quest.id
 		questKeys[quest.id], kept[key] = key, true
 		put(key, P.QUEST, P.EncodeQuest(quest))
 		order[#order + 1] = key
 	end
-	order[#order + 1] = "materials"
-	order[#order + 1] = "recipes"
+	add(LAST)
 	for id, key in pairs(questKeys) do
 		if not kept[key] then questKeys[id], messages[key] = nil, nil end
 	end
@@ -92,11 +104,15 @@ local function read()
 		local state = ns.ReadState()
 		if state.name ~= name then stale.status, stale.quests, stale.crafting = true, true, true end
 		name, level = state.name, state.level
+		pcall(ns.CheckDungeon)
+		pcall(ns.CountXp, state)
 		put("character", P.CHARACTER, P.EncodeCharacter(state))
 	end
 	if stale.status then
 		stale.status = nil
-		put("status", P.STATUS, P.EncodeStatus(status()))
+		local found = status()
+		pcall(ns.CountMoney, found.money)
+		put("status", P.STATUS, P.EncodeStatus(found))
 		local ok, spells = pcall(ns.TrainerSpells, level)
 		if ok and spells then put("trainer", P.TRAINER, P.EncodeTrainer(name, spells)) else messages.trainer = nil end
 		put("professions", P.PROFESSIONS, P.EncodeProfessions(name, professions()))
@@ -107,6 +123,7 @@ local function read()
 		put("materials", P.MATERIALS, P.EncodeMaterials(name, ok and found or nil))
 		put("recipes", P.RECIPES, P.EncodeRecipes(name, ns.ReadSide(), ns.ReadRecipes()))
 	end
+	dungeon()
 	-- The biggest read, and its event can come many times in a row.
 	if stale.quests and now - lastQuestRead >= QUEST_INTERVAL then
 		stale.quests, lastQuestRead = nil, now
@@ -186,7 +203,10 @@ local function start()
 	-- Registering an event the client doesn't know is an error; the heartbeat covers for a missing one.
 	for event in pairs(EVENTS) do pcall(events.RegisterEvent, events, event) end
 	stale.character, stale.status, stale.quests, stale.crafting = true, true, true, true
-	order = { "character", "status", "trainer", "professions", "quest list", "materials", "recipes" }
+	order = {}
+	add(FIRST)
+	add(LAST)
+	pcall(ns.ForgetDungeon)
 	heartbeat = C_Timer.NewTicker(HEARTBEAT, beat)
 	schedule()
 end
@@ -201,8 +221,12 @@ local function stop()
 end
 
 events:RegisterEvent("PLAYER_LOGIN")
-events:SetScript("OnEvent", function(_, event)
+events:SetScript("OnEvent", function(_, event, ...)
 	local part = EVENTS[event]
+	if part == "dungeon" then
+		pcall(ns.OnDungeonEvent, event, ...)
+		return schedule()
+	end
 	if part == "trainer" then
 		local ok, changed = pcall(ns.OnTrainerEvent, event)
 		if not (ok and changed) then return end
@@ -252,9 +276,16 @@ local commands = {
 		print("   materials: " .. (ok and materials and #materials .. " kinds" or "unavailable"))
 		local recipes = ns.ReadRecipes()
 		print(("   recipes: %s known, side: %s"):format(recipes and #recipes or "unavailable", ns.ReadSide() or "unavailable"))
+		local run = ns.CurrentRun()
+		print("   dungeon: " .. (run and ("%s (%d), map %s, %s, %d XP, %d copper, %d encounters and %d kinds of enemies killed"):format(run.name or "unavailable", run.id,
+			run.map or "unavailable", run.started and time() - run.started .. " s since the first pull" or "nothing pulled yet", run.xp, run.money, #run.kills, #run.names) or "none"))
 		local learned = professions()
 		if not learned then print("   professions: unavailable") end
 		for _, p in ipairs(learned or {}) do print(("   %s: %d of %d"):format(p.name, p.skill, p.maximum)) end
+	end,
+	newrun = function()
+		say(ns.NewRun() and "the dungeon run starts over with the next pull." or "you are not in a dungeon.")
+		schedule()
 	end,
 	debug = function()
 		debugging = not debugging
@@ -265,5 +296,5 @@ local commands = {
 SLASH_EDGEHUD1 = "/edgehud"
 SlashCmdList.EDGEHUD = function(input)
 	local command = commands[(input or ""):lower():match("^%s*(%S*)")]
-	if command then command() else say("/edgehud on | off | status | debug") end
+	if command then command() else say("/edgehud on | off | status | newrun | debug") end
 end

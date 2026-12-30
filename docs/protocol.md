@@ -27,7 +27,7 @@ Cells 8 to 395 carry 1164 bits, most significant bit first: 145 frame bytes, 4 b
 |---|---|---|
 | 0 | 1 | Format version, `1` |
 | 1 | 1 | Sequence number. Goes up by one, wrapping at 255, on every paint, heartbeats included |
-| 2 | 1 | Message type. `1` = character, `2` = status, `3` = quest, `4` = quest list, `5` = trainer, `6` = professions, `7` = materials, `8` = recipes. Unknown types are ignored |
+| 2 | 1 | Message type. `1` = character, `2` = status, `3` = quest, `4` = quest list, `5` = trainer, `6` = professions, `7` = materials, `8` = recipes, `9` = dungeon run, `10` = kills. Unknown types are ignored |
 | 3 | 1 | Message id. All pages of a message share it |
 | 4 | 1 | Page index, from 0 |
 | 5 | 1 | Page count, 1 to 32 |
@@ -137,12 +137,42 @@ Only the ones you know, out of the list in `Recipes.lua`.
 | 3 | The spell id of a recipe you know, repeated | u32 |
 | 4 | Side: `1` Alliance, `2` Horde. Missing when unknown | u8 |
 
+### Dungeon run (9)
+
+Outside of dungeons only field 1 is there.
+
+| Id | Field | Type |
+|---|---|---|
+| 1 | Character name, as in Status | text |
+| 2 | The game's id for the dungeon, `0` when hidden | u32 |
+| 3 | The dungeon's name | text |
+| 4 | The game's id of the map you are on | u32 |
+| 5 | First pull, in seconds since 1970. Missing before it. The companion runs the clock | u32 |
+| 6 | XP gained | u32 |
+| 7 | Money gained, in copper | u32 |
+
+### Kills (10)
+
+Apart from the run, so XP and money don't resend them. Fields 2 and 5 say which run they belong to; the
+companion ignores them when they don't match. Only field 1 is there before the first pull.
+
+| Id | Field | Type |
+|---|---|---|
+| 1 | Character name, as in Status | text |
+| 2 | Dungeon id | u32 |
+| 5 | First pull | u32 |
+| 8 | A finished encounter, repeated: encounter id (u32), seconds after the first pull (u16) | |
+| 9 | A kind of enemy that died, repeated, at most 80: sum of its name (u32), seconds after the first pull (u16) | |
+
+The sum starts at 0 and for each byte of the name becomes sum x 31 + byte, modulo 2^32. The companion compares it
+with its boss names, because not every boss has an encounter.
+
 ## Timing
 
 - At most one paint every 0.25 seconds.
 - A paint happens when the data changed, plus a heartbeat every 2 seconds. The heartbeat repeats the
   character and two of the other messages in turn, so a companion that starts later catches up.
-- Character goes first, then status, then the trainer's spells, professions, quests, materials and recipes.
+- Character goes first, then status, the dungeon run, the trainer's spells, professions, quests, materials and recipes.
 - The companion treats data as stale when the sequence number hasn't moved for 6 seconds.
 
 ## Adding data later

@@ -41,9 +41,9 @@ C_Timer = {
 	NewTicker = function(delay, fn) return timer(delay, fn, delay) end,
 }
 
-function game.fire(event)
+function game.fire(event, ...)
 	for _, frame in ipairs(game.frames) do
-		if frame.events[event] and frame.handler then frame.handler(frame, event) end
+		if frame.events[event] and frame.handler then frame.handler(frame, event, ...) end
 	end
 end
 
@@ -184,6 +184,19 @@ local function services()
 end
 function GetNumTrainerServices() return #services() end
 function GetTrainerServiceInfo(i) local s = services()[i] return s[1], s[2], 134400, s[3], s[4], "Survival" end
+
+-- Outside unless game.dungeon is { name, id, map }.
+COMBATLOG_XPGAIN_FIRSTPERSON, UNITDIESOTHER, INSTANCE_RESET_SUCCESS = "%s dies, you gain %d experience.", "%s dies.", "%s has been reset."
+function IsInInstance() return game.dungeon ~= nil, game.dungeon and "party" or "none" end
+function GetInstanceInfo()
+	local d = game.dungeon or { "Azeroth", 0 }
+	if game.secret.dungeon then return secretValue, secretValue, 1, "Normal", 5, 0, false, secretValue, 5 end
+	return d[1], game.dungeon and "party" or "none", 1, "Normal", 5, 0, false, d[2], 5
+end
+C_Map = { GetBestMapForUnit = function() return game.dungeon and game.dungeon[3] end }
+function UnitIsDeadOrGhost() return game.dead or false end
+function game.secretValue() return secretValue end
+function time() return 1790000000 + math.floor(game.now) end
 
 function GetPhysicalScreenSize() return 5120, 1440 end
 function GetTime() return game.now end

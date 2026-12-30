@@ -55,6 +55,8 @@ public class AddonTests
         var professions = new Dictionary<string, ProfessionsSnapshot>();
         var materials = new Dictionary<string, MaterialsSnapshot>();
         var recipes = new Dictionary<string, RecipesSnapshot>();
+        var runs = new Dictionary<string, RunSnapshot>();
+        var kills = new Dictionary<string, KillsSnapshot>();
         var quests = new Dictionary<uint, QuestSnapshot>();
         var assembler = new MessageAssembler();
         foreach (var line in result.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
@@ -83,6 +85,8 @@ public class AddonTests
                 case Protocol.ProfessionsMessage: professions[name] = Protocol.DecodeProfessions(payload)!; break;
                 case Protocol.MaterialsMessage: materials[name] = Protocol.DecodeMaterials(payload)!; break;
                 case Protocol.RecipesMessage: recipes[name] = Protocol.DecodeRecipes(payload)!; break;
+                case Protocol.RunMessage: runs[name] = Protocol.DecodeRun(payload)!; break;
+                case Protocol.KillsMessage: kills[name] = Protocol.DecodeKills(payload)!; break;
                 case Protocol.QuestMessage: var quest = Protocol.DecodeQuest(payload)!; quests[quest.Id] = quest; break;
                 default: Assert.Fail($"Unknown message type {frame.Type}"); break;
             }
@@ -118,6 +122,16 @@ public class AddonTests
         Assert.Equal((null, null), (recipes["hidden"].Side, recipes["hidden"].Known));
         Assert.Null(recipes["long"].Side);
         Assert.Empty(recipes["long"].Known!);
+
+        Assert.Equal(new RunSnapshot { Owner = "Thörnwick" }, runs["sample"]);
+        var run = runs["dungeon"];
+        Assert.InRange(run.Started!.Value, 1_790_000_000, 1_790_001_000);
+        Assert.Equal(new RunSnapshot { Owner = "Thörnwick", Instance = 36, Name = "The Deadmines", Map = 291, Started = run.Started, Xp = 210, Money = 55 }, run);
+        Assert.Equal((run.Instance, run.Started), (kills["dungeon"].Instance, kills["dungeon"].Started));
+        Assert.Equal(2741, Assert.Single(kills["dungeon"].Encounters).Id);
+        Assert.InRange(kills["dungeon"].Encounters[0].After, 1, 3);
+        Assert.Equal(DungeonRun.NameSum("Sneed's Shredder"), Assert.Single(kills["dungeon"].Names).Id);
+        Assert.Null(runs["long"].Instance);
 
         Assert.Equal([56u, 57u, 58u, 59u], lists["sample"].Ids!);
         Assert.Null(lists["hidden"].Ids);

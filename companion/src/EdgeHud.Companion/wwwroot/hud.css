@@ -54,10 +54,10 @@ html, body {
 .tab { flex: 1; }
 .tab[aria-selected="true"] { background: var(--panel-pressed); border-color: var(--rested-text); color: var(--text); font-weight: 600; }
 .tab-note { display: block; font-size: calc(32 * var(--u)); font-weight: 400; color: var(--good); }
-.tab-note:empty { display: none; }
+.tab-note:empty, .tab[hidden] { display: none; }
 
 .view { display: none; min-width: 0; min-height: 0; gap: calc(24 * var(--u)); }
-#hud[data-tab="overview"] .overview, #hud[data-tab="quests"] .quests, #hud[data-tab="session"] .session, #hud[data-tab="guide"] .guide, #hud[data-tab="professions"] .professions { display: grid; }
+#hud[data-tab="overview"] .overview, #hud[data-tab="dungeon"] .dungeon, #hud[data-tab="quests"] .quests, #hud[data-tab="session"] .session, #hud[data-tab="guide"] .guide, #hud[data-tab="professions"] .professions { display: grid; }
 .overview { grid-template: 1fr calc(200 * var(--u)) / calc(740 * var(--u)) 1fr 1fr calc(520 * var(--u)); }
 
 .label { font-size: calc(36 * var(--u)); color: var(--quiet); }
@@ -120,6 +120,46 @@ button:focus-visible { outline: calc(5 * var(--u)) solid var(--rested-text); out
 .pager .button:disabled { opacity: .3; }
 .pager .label { white-space: nowrap; }
 .pager[hidden], .quest-grid[hidden], .empty[hidden] { display: none; }
+
+.dungeon { grid-template: minmax(0, 1fr) / calc(410 * var(--u)) calc(510 * var(--u)) minmax(0, 1fr) auto; gap: calc(20 * var(--u)); }
+.dungeon .card { min-height: 0; overflow: hidden; padding: calc(22 * var(--u)) calc(26 * var(--u)); }
+.run-name { align-self: stretch; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-size: calc(42 * var(--u)); line-height: 1.1; font-weight: 600; text-align: left; margin-bottom: auto; }
+.run-name:disabled { cursor: default; }
+.run-hint { font-size: calc(28 * var(--u)); font-weight: 400; color: var(--quiet); margin-top: calc(6 * var(--u)); }
+.run-time { font-size: calc(104 * var(--u)); line-height: 1.1; font-weight: 600; white-space: nowrap; margin-bottom: calc(8 * var(--u)); }
+.run-figure { font-size: calc(58 * var(--u)); line-height: 1.15; font-weight: 600; white-space: nowrap; margin-bottom: calc(8 * var(--u)); }
+.boss-list { flex: 1; align-self: stretch; min-height: 0; overflow: hidden; margin-top: calc(8 * var(--u)); padding: 0; list-style: none; font-size: calc(36 * var(--u)); line-height: 1.2; }
+.boss { display: flex; align-items: baseline; gap: calc(14 * var(--u)); padding: calc(6 * var(--u)) 0; }
+.boss-number { flex: none; width: 1.3em; color: var(--quiet); text-align: right; }
+.boss-name { flex: 1; min-width: 0; line-height: 1.05; font-weight: 600; }
+.boss-rare { display: inline; margin-left: .4em; font-weight: 400; font-size: .8em; color: var(--quiet); }
+.boss-time { flex: none; color: var(--good); }
+.boss.dead .boss-name { color: var(--quiet); text-decoration: line-through; font-weight: 400; }
+.boss-list.tight { font-size: calc(29 * var(--u)); }
+.boss-list.tight .boss { padding: calc(2 * var(--u)) 0; }
+.boss-list.tighter { font-size: calc(24 * var(--u)); line-height: 1.08; }
+.boss-list.tighter .boss { padding: 0; }
+.dungeon.many { grid-template-columns: calc(410 * var(--u)) calc(800 * var(--u)) minmax(0, 1fr) auto; }
+.dungeon.many .run-map { width: calc(540 * var(--u)); }
+.many .boss-list { columns: 2; column-gap: calc(28 * var(--u)); }
+.many .boss { break-inside: avoid; }
+.run-quest-list { flex: 1; align-self: stretch; min-height: 0; overflow: hidden; display: flex; flex-direction: column; gap: calc(14 * var(--u)); margin-top: calc(8 * var(--u)); }
+.run-quest-list .quest { flex: none; padding: calc(6 * var(--u)) 0 calc(6 * var(--u)) calc(20 * var(--u)); border-radius: 0; background: none; }
+.run-quest-list .quest-title { font-size: calc(36 * var(--u)); }
+.run-quest-list .objective { font-size: calc(32 * var(--u)); }
+.run-quest-list .quest-state { font-size: calc(30 * var(--u)); }
+.run-quest-list.tight { gap: calc(8 * var(--u)); }
+.run-quest-list.tight .quest { padding-block: calc(2 * var(--u)); }
+.run-quest-list.tight .quest-title { font-size: calc(32 * var(--u)); }
+.run-quest-list.tight .objective, .run-quest-list.tight .quest-state { font-size: calc(28 * var(--u)); line-height: 1.1; }
+.run-quest-list.tighter .objective { padding-bottom: calc(8 * var(--u)); }
+.dungeon .run-map { width: calc(680 * var(--u)); padding: calc(20 * var(--u)); align-items: center; justify-content: center; }
+.dungeon .card[hidden] { display: none; }
+.map { position: relative; flex: none; }
+.map img { display: block; width: 100%; height: 100%; }
+.pin { position: absolute; transform: translate(-50%, -50%); min-width: calc(38 * var(--u)); height: calc(38 * var(--u)); padding: 0 calc(6 * var(--u)); border: calc(3 * var(--u)) solid #1a1204; border-radius: calc(19 * var(--u)); background: var(--quests); color: #1a1204; font-size: calc(26 * var(--u)); line-height: calc(33 * var(--u)); font-weight: 600; text-align: center; }
+.pin.dead { background: #39404f; color: var(--quiet); }
+.pin.entrance { background: var(--rested-text); }
 
 .session { grid-template: 1fr calc(130 * var(--u)) / repeat(4, minmax(0, 1fr)); }
 .reset { grid-column: 1 / -1; color: var(--text); }

@@ -46,10 +46,13 @@ Use **Windowed** or **Windowed (Fullscreen)** in WoW.
 
 ## In the game
 
-`/edgehud on`, `off`, `status` or `debug`. The strip is 396 x 9 pixels in the bottom-left corner. It
+`/edgehud on`, `off`, `status`, `newrun` or `debug`. The strip is 396 x 9 pixels in the bottom-left corner. It
 also shows up in screenshots and streams, and has your character's name, realm, location, gold and quests in it.
 
 The HUD has five tabs: Overview, Quests, Session, Guide and Professions. Tapping them only changes the HUD.
+
+In a dungeon a sixth one, Dungeon, opens by itself and closes when you leave. It shows the bosses, crossed out once
+they are dead, your quests for that dungeon, the time since the first pull, and the XP and gold gained inside.
 
 ## How the numbers work
 
@@ -66,6 +69,10 @@ The HUD has five tabs: Overview, Quests, Session, Guide and Professions. Tapping
 - **Gold gained** is what you have now minus what you had when the session started.
 - **The gold part of the XP bar** is where you would be after turning in every finished quest. It can go past
   100%. Rested XP is drawn after it.
+- **A dungeon run** starts with the first pull and survives `/reload`, dying and stepping out. A new one starts in
+  another dungeon, after a reset, after half an hour outside, when a dead boss is alive again, or with `/edgehud newrun`.
+  The clock stops when every boss that isn't rare or optional is dead.
+- **Gold gained in a dungeon** counts what comes in. Repairs and other spending don't lower it.
 - **Unavailable** means the game didn't let the addon read that value.
 - **Not live** means nothing new arrived for 6 seconds: a loading screen, a minimized game, or a problem.
 
@@ -137,6 +144,16 @@ bags and in the bank. The addon only counts the items listed in `addon\EdgeHUD\M
 `source` is `Trainer` or the name of the recipe item. With the spell id in `recipe` it and `learnFrom` only show
 while you don't have the recipe; the addon checks the ones in `addon\EdgeHUD\Recipes.lua`. Leave out `side` for
 people both sides can visit.
+
+The Dungeon tab always has the time, XP and gold. The bosses, quests and maps come from `guides\dungeons.json` and
+`guides\maps`. With the OneForAll addon installed, this makes both out of its
+data and the room pictures in the game's own files. It only reads them, and needs LuaJIT, Python and Pillow:
+
+```powershell
+python tools\build-dungeons.py "C:\Program Files (x86)\World of Warcraft"
+```
+
+Keep the result to yourself: parts of that map data may not be passed on.
 
 ## Development
 
