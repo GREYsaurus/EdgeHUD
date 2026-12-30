@@ -41,7 +41,8 @@ public static class HudServer
         var keyFile = Path.Combine(AppContext.BaseDirectory, "widget-key.txt");
         var widgetKey = File.Exists(keyFile) ? File.ReadAllText(keyFile).Trim() : "";
 
-        var guides = GuideBook.Load(Path.Combine(AppContext.BaseDirectory, "guides.json"));
+        var guides = GuideBook<ClassGuide>.Load(Path.Combine(AppContext.BaseDirectory, "guides.json"));
+        var professions = GuideBook<ProfessionGuide>.Load(Path.Combine(AppContext.BaseDirectory, "professions.json"));
 
         var app = builder.Build();
         app.Use(async (context, next) =>
@@ -73,7 +74,7 @@ public static class HudServer
             Interlocked.Increment(ref _clients);
             try
             {
-                await Talk(socket, engine, guides, simulator is not null, app.Lifetime.ApplicationStopping, context.RequestAborted);
+                await Talk(socket, engine, guides, professions, simulator is not null, app.Lifetime.ApplicationStopping, context.RequestAborted);
             }
             finally
             {
@@ -94,7 +95,7 @@ public static class HudServer
                 image = debug.Image is { } i ? new { i.Width, i.Height, i.Bgra } : null,
                 clients = Clients,
                 lastRefusedOrigin = _lastRefusedOrigin,
-                guides = guides.Problem ?? $"{guides.Count} classes",
+                guides = $"{guides.Problem ?? $"{guides.Count} classes"}, {professions.Problem ?? $"{professions.Count} professions"}",
                 simulatorActions = simulator is null ? null : Simulator.Actions,
             }, Json);
         });
@@ -107,7 +108,7 @@ public static class HudServer
         return app;
     }
 
-    private static TrainerAdvice? Advice(HudView view, GuideBook guides) =>
+    private static TrainerAdvice? Advice(HudView view, GuideBook<ClassGuide> guides) =>
         TrainerAdvice.For(guides.For(view.Character?.Class), view.Character?.Level, view.Trainer);
 
     /// <summary>
@@ -129,7 +130,7 @@ public static class HudServer
         return false;
     }
 
-    private static async Task Talk(WebSocket socket, HudEngine engine, GuideBook guides, bool simulated, CancellationToken stopping, CancellationToken aborted)
+    private static async Task Talk(WebSocket socket, HudEngine engine, GuideBook<ClassGuide> guides, GuideBook<ProfessionGuide> professions, bool simulated, CancellationToken stopping, CancellationToken aborted)
     {
         using var ended = CancellationTokenSource.CreateLinkedTokenSource(stopping, aborted);
         var listening = Listen(socket, engine, ended);
@@ -139,6 +140,7 @@ public static class HudServer
             byte[] last = [];
             var ticksSinceSend = 0;
             string? guideClass = null;
+            await socket.SendAsync(JsonSerializer.SerializeToUtf8Bytes(new { professionGuides = professions.All }, Json), WebSocketMessageType.Text, true, ended.Token);
             do
             {
                 var view = engine.View();
@@ -151,7 +153,7 @@ public static class HudServer
                 }
                 // The age only matters once data is stale; leaving it out keeps unchanged messages identical.
                 if (view.Status != HudStatus.Stale) view = view with { AgeSeconds = null };
-                var message = JsonSerializer.SerializeToUtf8Bytes(new { simulated, view.Status, view.AgeSeconds, view.Character, view.Rates, view.Vitals, view.Quests, advice = Advice(view, guides) }, Json);
+                var message = JsonSerializer.SerializeToUtf8Bytes(new { simulated, view.Status, view.AgeSeconds, view.Character, view.Rates, view.Vitals, view.Quests, view.Professions, advice = Advice(view, guides) }, Json);
                 // At least once a second, so the page can tell a quiet moment from a dead connection.
                 if (++ticksSinceSend < 4 && message.AsSpan().SequenceEqual(last)) continue;
                 await socket.SendAsync(message, WebSocketMessageType.Text, true, ended.Token);

@@ -17,7 +17,7 @@ public static class Protocol
     public const int MaxPages = 32, MaxTextBytes = 48, MaxObjectiveBytes = 80, MaxQuests = 60;
 
     public const byte Version = 1;
-    public const byte CharacterMessage = 1, StatusMessage = 2, QuestMessage = 3, QuestListMessage = 4, TrainerMessage = 5;
+    public const byte CharacterMessage = 1, StatusMessage = 2, QuestMessage = 3, QuestListMessage = 4, TrainerMessage = 5, ProfessionsMessage = 6;
 
     /// <summary>Black, white, red, green, blue, cyan, magenta, yellow. Bit 2 is red, bit 0 is blue.</summary>
     public static ReadOnlySpan<byte> References => [0b000, 0b111, 0b100, 0b010, 0b001, 0b011, 0b101, 0b110];
@@ -276,6 +276,33 @@ public static class Protocol
         return new TrainerSnapshot(owner, spells);
     }
 
+    public static byte[] EncodeProfessions(ProfessionsSnapshot professions)
+    {
+        var w = new FieldWriter();
+        w.Text(1, professions.Owner);
+        if (professions.Known is not { } known) return w.Bytes;
+        w.U8(2, known.Count);
+        foreach (var p in known)
+            w.Raw(3, [(byte)(p.Id >> 8), (byte)p.Id, (byte)(p.Skill >> 8), (byte)p.Skill, (byte)(p.Maximum >> 8), (byte)p.Maximum, .. FieldWriter.Cut(p.Name, MaxTextBytes)]);
+        return w.Bytes;
+    }
+
+    /// <summary>Null when the field list itself is malformed.</summary>
+    public static ProfessionsSnapshot? DecodeProfessions(ReadOnlySpan<byte> payload)
+    {
+        if (ReadFields(payload) is not { } fields) return null;
+        string? owner = null;
+        List<Profession>? known = null;
+        foreach (var (id, value) in fields)
+            switch (id)
+            {
+                case 1: owner = Text(value); break;
+                case 2: known = []; break;
+                case 3 when value.Length > 6: known?.Add(new Profession(value[0] << 8 | value[1], Text(value[6..]), value[2] << 8 | value[3], value[4] << 8 | value[5])); break;
+            }
+        return new ProfessionsSnapshot(owner, known);
+    }
+
     public static byte[] EncodeQuestList(QuestListSnapshot list)
     {
         var w = new FieldWriter();
@@ -356,6 +383,13 @@ public sealed record TrainerSpell(string Name, int? Rank, int Level);
 
 /// <summary>What the class trainer can teach right now.</summary>
 public sealed record TrainerSnapshot(string? Owner, IReadOnlyList<TrainerSpell> Spells);
+
+/// <param name="Id">The game's number for it, the same in every language.</param>
+/// <param name="Maximum">How far it goes until the next rank is learned.</param>
+public sealed record Profession(int Id, string Name, int Skill, int Maximum);
+
+/// <param name="Known">Null when they could not be read.</param>
+public sealed record ProfessionsSnapshot(string? Owner, IReadOnlyList<Profession>? Known);
 
 /// <summary>Which quests are in the log, in order. Null ids mean the log could not be read.</summary>
 public sealed record QuestListSnapshot(string? Owner, IReadOnlyList<uint>? Ids);

@@ -149,3 +149,23 @@ function ns.ReadQuests()
 	end
 	return quests
 end
+
+-- The professions in the order of the game's own profession window, or nil when they can't be read.
+function ns.ReadProfessions()
+	if type(GetProfessions) ~= "function" or type(GetProfessionInfo) ~= "function" then return nil end
+	local slots = { pcall(GetProfessions) }
+	if not slots[1] then return nil end
+	local found = {}
+	for i = 2, 6 do -- two primary ones, then first aid, fishing and cooking; an unlearned one is nil
+		local slot = slots[i]
+		if issecretvalue and issecretvalue(slot) then return nil end
+		if type(slot) == "number" then
+			local ok, name, _, skill, maximum, _, _, id = pcall(GetProfessionInfo, slot)
+			if not ok then return nil end
+			name, skill, maximum, id = plain(name, "string"), plain(skill, "number"), plain(maximum, "number"), plain(id, "number")
+			if not (name and skill and maximum and id) then return nil end
+			found[#found + 1] = { id = id, name = name, skill = skill, maximum = maximum }
+		end
+	end
+	return found
+end

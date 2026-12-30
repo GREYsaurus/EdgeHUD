@@ -109,6 +109,22 @@ public class DetailTests
     }
 
     [Fact]
+    public void Professions_belong_to_one_character()
+    {
+        var mining = new Profession(186, "Mining", 300, 300);
+        Send(ProtocolTests.Sample);
+        Assert.Null(_engine.View().Professions);
+        Send(Protocol.ProfessionsMessage, Protocol.EncodeProfessions(new("Someone", [mining])));
+        Assert.Null(_engine.View().Professions);
+        Send(Protocol.ProfessionsMessage, Protocol.EncodeProfessions(new("Thörnwick", [mining, new(129, "First Aid", 1, 75)])));
+        Assert.Equal([mining, new Profession(129, "First Aid", 1, 75)], _engine.View().Professions!.Known!);
+        Send(Protocol.ProfessionsMessage, Protocol.EncodeProfessions(new("Thörnwick", null)));
+        Assert.Null(_engine.View().Professions!.Known);
+        Send(ProtocolTests.Sample with { Name = "Alt" });
+        Assert.Null(_engine.View().Professions);
+    }
+
+    [Fact]
     public void Xp_can_cut_in_between_the_pages_of_a_quest()
     {
         var quest = Quest(9) with { Objectives = [.. Enumerable.Range(0, 5).Select(i => new QuestObjective(new string((char)('a' + i), 80), i, 9, false))] };
@@ -171,6 +187,7 @@ public class DetailTests
             Protocol.DecodeQuest(bytes);
             Protocol.DecodeQuestList(bytes);
             Protocol.DecodeTrainer(bytes);
+            Protocol.DecodeProfessions(bytes);
         }
     }
 }

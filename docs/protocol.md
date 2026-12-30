@@ -27,7 +27,7 @@ Cells 8 to 395 carry 1164 bits, most significant bit first: 145 frame bytes, 4 b
 |---|---|---|
 | 0 | 1 | Format version, `1` |
 | 1 | 1 | Sequence number. Goes up by one, wrapping at 255, on every paint, heartbeats included |
-| 2 | 1 | Message type. `1` = character, `2` = status, `3` = quest, `4` = quest list, `5` = trainer. Unknown types are ignored |
+| 2 | 1 | Message type. `1` = character, `2` = status, `3` = quest, `4` = quest list, `5` = trainer, `6` = professions. Unknown types are ignored |
 | 3 | 1 | Message id. All pages of a message share it |
 | 4 | 1 | Page index, from 0 |
 | 5 | 1 | Page count, 1 to 32 |
@@ -108,12 +108,20 @@ Only sent once the class trainer's list has been seen.
 | 1 | Character name, as in Status | text |
 | 2 | A spell the trainer can teach now, repeated: level it needs (u8), rank or `0` (u8), name (text) | |
 
+### Professions (6)
+
+| Id | Field | Type |
+|---|---|---|
+| 1 | Character name, as in Status | text |
+| 2 | How many there are. Missing when they could not be read | u8 |
+| 3 | A profession, repeated: skill line id (u16), skill (u16), current maximum (u16), name (text) | |
+
 ## Timing
 
 - At most one paint every 0.25 seconds.
 - A paint happens when the data changed, plus a heartbeat every 2 seconds. The heartbeat repeats the
   character and two of the other messages in turn, so a companion that starts later catches up.
-- Character goes first, then status, then the trainer's spells and quests.
+- Character goes first, then status, then the trainer's spells, professions and quests.
 - The companion treats data as stale when the sequence number hasn't moved for 6 seconds.
 
 ## Adding data later

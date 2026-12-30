@@ -23,7 +23,8 @@ public sealed record QuestLogView(int Total, IReadOnlyList<QuestSnapshot>? Known
 
 /// <param name="Vitals">Null until the addon has sent it, like <paramref name="Quests"/>.</param>
 /// <param name="Trainer">The spells the class trainer can teach now. Null while unknown.</param>
-public sealed record HudView(HudStatus Status, double? AgeSeconds, CharacterSnapshot? Character, XpRates? Rates, StatusSnapshot? Vitals, QuestLogView? Quests, IReadOnlyList<TrainerSpell>? Trainer);
+/// <param name="Professions">Null until the addon has sent them.</param>
+public sealed record HudView(HudStatus Status, double? AgeSeconds, CharacterSnapshot? Character, XpRates? Rates, StatusSnapshot? Vitals, QuestLogView? Quests, IReadOnlyList<TrainerSpell>? Trainer, ProfessionsSnapshot? Professions);
 
 public sealed record DecodeStats(long Captures, long Accepted, long Repeats, IReadOnlyDictionary<Reject, long> Rejected, byte? Sequence, Reject LastResult);
 
@@ -47,6 +48,7 @@ public sealed class HudEngine(TimeProvider clock)
     private StatusSnapshot? _vitals;
     private QuestListSnapshot? _questList;
     private TrainerSnapshot? _trainer;
+    private ProfessionsSnapshot? _professions;
     private readonly Dictionary<uint, QuestSnapshot> _quests = [];
 
     public void SetGameRunning(bool running)
@@ -129,6 +131,10 @@ public sealed class HudEngine(TimeProvider clock)
                 if (Protocol.DecodeTrainer(message) is not { } trainer) return false;
                 if (IsCurrent(trainer.Owner)) _trainer = trainer;
                 return true;
+            case Protocol.ProfessionsMessage:
+                if (Protocol.DecodeProfessions(message) is not { } professions) return false;
+                if (IsCurrent(professions.Owner)) _professions = professions;
+                return true;
             default:
                 return true; // from a newer addon
         }
@@ -145,6 +151,7 @@ public sealed class HudEngine(TimeProvider clock)
         _vitals = null;
         _questList = null;
         _trainer = null;
+        _professions = null;
         _quests.Clear();
     }
 
@@ -162,10 +169,10 @@ public sealed class HudEngine(TimeProvider clock)
     {
         lock (_lock)
         {
-            if (!_gameRunning) return new HudView(HudStatus.NotRunning, null, null, null, null, null, null);
-            if (_character is null) return new HudView(HudStatus.Waiting, null, null, null, null, null, null);
+            if (!_gameRunning) return new HudView(HudStatus.NotRunning, null, null, null, null, null, null, null);
+            if (_character is null) return new HudView(HudStatus.Waiting, null, null, null, null, null, null, null);
             var age = clock.GetUtcNow() - _lastFresh;
-            return new HudView(age > StaleAfter ? HudStatus.Stale : HudStatus.Live, age.TotalSeconds, _character, _tracker?.Rates(), _vitals, Quests(), _trainer?.Spells);
+            return new HudView(age > StaleAfter ? HudStatus.Stale : HudStatus.Live, age.TotalSeconds, _character, _tracker?.Rates(), _vitals, Quests(), _trainer?.Spells, _professions);
         }
     }
 

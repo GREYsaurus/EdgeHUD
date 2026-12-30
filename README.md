@@ -49,7 +49,7 @@ Use **Windowed** or **Windowed (Fullscreen)** in WoW.
 `/edgehud on`, `off`, `status` or `debug`. The strip is 396 x 9 pixels in the bottom-left corner. It
 also shows up in screenshots and streams, and has your character's name, realm, location, gold and quests in it.
 
-The HUD has four tabs: Overview, Quests, Session and Guide. Tapping them only changes the HUD.
+The HUD has five tabs: Overview, Quests, Session, Guide and Professions. Tapping them only changes the HUD.
 
 ## How the numbers work
 
@@ -113,6 +113,25 @@ aren't part of this project. To add your own, write `guides\guides.json`, which 
 
 `from` and `to` are the levels for characters that get talents five levels early, `laterFrom` and `laterTo`
 for the others. The button under the talents switches between them.
+
+The Professions tab shows your professions and their skill. With `guides\professions.json` it also shows what
+to make or gather next, how much of it is left at your skill, and when to learn the next rank. The names in
+that file are the game's skill line ids, which the debug view lists:
+
+```json
+{
+  "185": {
+    "name": "Cooking",
+    "ranks": [{ "name": "Journeyman", "cap": 75, "skill": 50, "level": 10, "how": "Trainer" }],
+    "steps": [
+      { "from": 1, "to": 40, "name": "Recipe", "crafts": 45, "materials": [{ "name": "Meat", "count": 90 }], "source": "Trainer" },
+      { "from": 40, "to": 300, "name": "Something to gather", "where": "Zones", "note": "Text" }
+    ]
+  }
+}
+```
+
+`crafts` and `materials` are for the whole step.
 
 ## Development
 

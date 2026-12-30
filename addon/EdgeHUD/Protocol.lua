@@ -10,7 +10,7 @@ ns.Protocol = P
 
 P.COLUMNS, P.ROWS, P.CELL = 132, 3, 3
 P.MARGIN_LEFT = 24
-P.CHARACTER, P.STATUS, P.QUEST, P.QUEST_LIST, P.TRAINER = 1, 2, 3, 4, 5
+P.CHARACTER, P.STATUS, P.QUEST, P.QUEST_LIST, P.TRAINER, P.PROFESSIONS = 1, 2, 3, 4, 5, 6
 
 -- Black, white, red, green, blue, cyan, magenta, yellow. Bit 2 is red, bit 0 is blue.
 P.REFERENCES = { 0, 7, 4, 2, 1, 3, 5, 6 }
@@ -108,6 +108,17 @@ function P.EncodeTrainer(name, spells)
 		local spell = spells[i]
 		local value = char(whole(spell.level, 255), whole(spell.rank, 255)) .. cut(spell.name, MAX_TEXT)
 		parts[#parts + 1] = char(2, #value) .. value
+	end
+	return table.concat(parts)
+end
+
+-- professions is nil when they could not be read. The count tells that apart from having none.
+function P.EncodeProfessions(name, professions)
+	if not professions then return text(1, name) end
+	local parts = { text(1, name), u8(2, #professions) }
+	for _, p in ipairs(professions) do
+		local value = u16bytes(p.id) .. u16bytes(p.skill) .. u16bytes(p.maximum) .. cut(p.name, MAX_TEXT)
+		parts[#parts + 1] = char(3, #value) .. value
 	end
 	return table.concat(parts)
 end

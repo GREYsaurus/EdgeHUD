@@ -7,7 +7,7 @@ public class GuideBookTests
     [Fact]
     public void Finds_the_guide_for_a_class()
     {
-        var book = GuideBook.Parse("""{ "ROGUE": { "talents": [{ "from": 5, "to": 6, "name": "Quick", "rank": "2/2", "laterFrom": 10, "laterTo": 11 }], "training": [{ "level": 4, "buy": "Kick", "skip": "" }] } }""");
+        var book = GuideBook<ClassGuide>.Parse("""{ "ROGUE": { "talents": [{ "from": 5, "to": 6, "name": "Quick", "rank": "2/2", "laterFrom": 10, "laterTo": 11 }], "training": [{ "level": 4, "buy": "Kick", "skip": "" }] } }""");
         Assert.Equal(new GuideTalent(5, 6, "Quick", "2/2", 10, 11), Assert.Single(book.For("ROGUE")!.Talents!));
         Assert.Equal("Kick", Assert.Single(book.For("ROGUE")!.Training!).Buy);
         Assert.Null(book.For("ROGUE")!.Notes);
@@ -16,9 +16,19 @@ public class GuideBookTests
     }
 
     [Fact]
+    public void Reads_profession_guides()
+    {
+        var book = GuideBook<ProfessionGuide>.Parse("""{ "185": { "name": "Cooking", "ranks": [{ "name": "Journeyman", "cap": 75, "skill": 50, "level": 10, "how": "Trainer" }], "steps": [{ "from": 1, "to": 40, "name": "Soup", "crafts": 45, "materials": [{ "name": "Water", "count": 90 }], "source": "Trainer" }, { "from": 40, "to": 300, "name": "Fish", "where": "The sea" }] } }""");
+        var guide = Assert.Single(book.All).Value;
+        Assert.Equal(new ProfessionRank("Journeyman", 75, 50, 10, "Trainer"), Assert.Single(guide.Ranks!));
+        Assert.Equal((45, new GuideMaterial("Water", 90)), (guide.Steps![0].Crafts, Assert.Single(guide.Steps[0].Materials!)));
+        Assert.Equal((null, "The sea"), (guide.Steps[1].Crafts, guide.Steps[1].Where));
+    }
+
+    [Fact]
     public void A_missing_file_means_no_guides()
     {
-        var book = GuideBook.Load(Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString()));
+        var book = GuideBook<ClassGuide>.Load(Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString()));
         Assert.Equal(0, book.Count);
         Assert.Null(book.Problem);
     }
@@ -30,7 +40,7 @@ public class GuideBookTests
         try
         {
             File.WriteAllText(path, "{ \"ROGUE\": ");
-            Assert.NotNull(GuideBook.Load(path).Problem);
+            Assert.NotNull(GuideBook<ClassGuide>.Load(path).Problem);
         }
         finally
         {

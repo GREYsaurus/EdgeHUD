@@ -35,6 +35,10 @@
 	// Some characters get their talents five levels early; the guide has both sets of levels.
 	let earlyTalents = true;
 	try { earlyTalents = localStorage.getItem("talents") !== "standard"; } catch { /* not remembered */ }
+	let professionGuides = {};
+	let professionShown = "";
+	let professionId = 0;
+	try { professionId = Number(localStorage.getItem("profession")); } catch { /* not remembered */ }
 	let last = null;
 	let socket = null;
 	let silenceTimer = 0;
@@ -266,6 +270,81 @@
 		$("moreNotes").textContent = notesNext ? "More notes" : "Back to the first";
 	}
 
+	// The rank to learn next, and whether it can or must be learned now.
+	function nextRank(guide, p, level) {
+		const rank = (guide.ranks || []).findLast(r => r.cap <= p.maximum);
+		if (!rank || p.maximum >= rank.cap + 75) return null;
+		const stuck = p.skill >= p.maximum;
+		const reached = known(rank.skill) ? p.skill >= rank.skill : p.skill >= rank.cap - 10;
+		const tooLow = known(rank.level) && known(level) && level < rank.level;
+		const text = stuck ? `Learn ${rank.name} to get past ${p.maximum}` : reached ? `Learn ${rank.name} before ${rank.cap}` : `Next rank: ${rank.name}, before ${rank.cap}`;
+		return { attention: stuck || (reached && !tooLow), text, how: rank.how === "Trainer" ? "From a trainer" : rank.how, tooLow: tooLow && `Needs character level ${rank.level}` };
+	}
+
+	const materialText = (materials, share) => materials.map(m => `${amount(Math.ceil(m.count * share - 1e-6))} ${m.name}`);
+	const stepRange = s => `Skill ${s.from}–${s.to}`;
+
+	function professionButton(p, level) {
+		const button = document.createElement("button");
+		const guide = professionGuides[p.id];
+		const rank = guide && nextRank(guide, p, level);
+		button.type = "button";
+		button.className = `button profession${rank && rank.attention ? " attention" : ""}`;
+		button.setAttribute("aria-pressed", String(p.id === professionId));
+		button.append(p.name, element("profession-skill", `${p.skill} of ${p.maximum}${rank && rank.attention ? ", new rank" : ""}`));
+		button.addEventListener("click", () => {
+			professionId = p.id;
+			try { localStorage.setItem("profession", p.id); } catch { /* not remembered */ }
+			render();
+		});
+		return button;
+	}
+
+	function professionNow(guide, p, level) {
+		const parts = [element("label", `${p.name} ${p.skill}`)];
+		const step = guide && (guide.steps || []).find(s => s.from <= p.skill && p.skill < s.to);
+		if (!guide) return [...parts, element("step-note", "There is no guide for this one in professions.json")];
+		if (!step) return [...parts, element("step-name", "Finished")];
+		parts.push(element(`step-name${step.name.length > 28 ? " long" : ""}`, step.name));
+		// The guide's numbers are for the whole step; only the part that is left counts.
+		const crafts = step.crafts && Math.ceil(step.crafts * (step.to - p.skill) / (step.to - step.from));
+		if (crafts) parts.push(element("", `About ${amount(crafts)} more to reach ${step.to}`));
+		else parts.push(element("", `Until ${step.to}`));
+		if (step.materials && step.materials.length) {
+			const list = element(`step-materials${step.materials.length < 3 ? " single" : ""}`, "");
+			list.append(...materialText(step.materials, crafts ? crafts / step.crafts : 1).map(text => element("", text)));
+			parts.push(list);
+		}
+		if (step.where) parts.push(element("step-source", `Where: ${step.where}`));
+		if (step.source) parts.push(element("step-source", step.source === "Trainer" ? "Learn it from a trainer" : step.source));
+		if (step.note) parts.push(element("step-note", step.note));
+		const rank = nextRank(guide, p, level);
+		if (rank) parts.push(element(`rank${rank.attention ? " attention" : ""}`, [rank.text, rank.tooLow || rank.how].filter(Boolean).join(". ")));
+		return parts;
+	}
+
+	function showProfessions(professions, level) {
+		if ($("hud").dataset.tab !== "professions") return; // sizes can only be measured while it is on screen
+		const list = (professions && professions.known) || [];
+		if (list.length && !list.some(p => p.id === professionId)) professionId = list[0].id;
+		const key = JSON.stringify([professions, level, professionId, innerWidth, innerHeight]);
+		if (key === professionShown) return;
+		professionShown = key;
+		for (const id of ["professionList", "professionNow", "professionNext"]) $(id).hidden = !list.length;
+		$("professionsEmpty").hidden = list.length > 0;
+		$("professionsEmpty").textContent = !professions ? "Waiting for your professions" : !professions.known ? "Professions unavailable" : "No professions learned yet";
+		if (!list.length) return;
+
+		const p = list.find(x => x.id === professionId);
+		const guide = professionGuides[p.id];
+		$("professionList").replaceChildren(...list.map(x => professionButton(x, level)));
+		$("professionNow").replaceChildren(...professionNow(guide, p, level));
+		const later = ((guide && guide.steps) || []).filter(s => s.from > p.skill);
+		$("professionNext").hidden = !guide;
+		fillList("professionSteps", later.length ? later.map(s => entry(false, stepRange(s), s.name,
+			["entry-text", s.materials && s.materials.length ? materialText(s.materials, 1).join(", ") : s.where])) : [entry(false, "", "Nothing after this")]);
+	}
+
 	function render() {
 		if (!last) return;
 		showStatus(last.status);
@@ -275,6 +354,7 @@
 			showVitals(last.vitals, last.advice);
 			showQuests(last.quests);
 			showGuide(last.character);
+			showProfessions(last.professions, last.character.level);
 		}
 		if (last.status === "stale") $("banner").textContent = `Not live. Last update ${ago(last.ageSeconds)}`;
 	}
@@ -306,6 +386,11 @@
 				notesFrom = 0;
 				return;
 			}
+			if ("professionGuides" in message) {
+				professionGuides = message.professionGuides;
+				professionShown = "";
+				return;
+			}
 			last = message;
 			render();
 		};
@@ -322,7 +407,7 @@
 			$("hud").dataset.tab = tab.dataset.tab;
 			for (const other of document.querySelectorAll(".tab")) other.setAttribute("aria-selected", String(other === tab));
 			disarmReset();
-			guideShown = "";
+			guideShown = professionShown = "";
 			render();
 		});
 	$("talentMode").addEventListener("click", () => {

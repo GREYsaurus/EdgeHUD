@@ -31,11 +31,12 @@ if arg[1] == "export" then
 	game.fire("TRAINER_SHOW")
 	export("trainer")
 	EdgeHUDCharDB.trainer = nil
-	game.secret = { name = true, class = true, xp = true, zone = true, rested = true, money = true, durability = true, bags = true, talents = true, quests = true }
+	game.secret = { name = true, class = true, xp = true, zone = true, rested = true, money = true, durability = true, bags = true, talents = true, quests = true, professions = true }
 	export("hidden")
 	game.secret = {}
 	game.player.zone, game.player.subzone = ("é"):rep(40), ("é"):rep(40)
 	game.player.name, game.player.realm, game.player.rested = ("é"):rep(24), ("é"):rep(24), nil
+	game.professions = {}
 	game.log = { { 90, ("é"):rep(30), 60, {} } }
 	for i = 1, 6 do game.log[1][4][i] = { i .. ("é"):rep(60), i, 300 } end
 	export("long")
@@ -167,6 +168,14 @@ check("status says unavailable", status():find("money: unavailable", 1, true) ~=
 game.secret = { quests = true }
 check("a secret quest log is unavailable", status():find("quests: unavailable", 1, true) ~= nil)
 game.secret = {}
+
+check("professions show skill and maximum", status():find("Skinning: 110 of 150\n   Fishing: 1 of 75\n   Köche: 75 of 75", 1, true) ~= nil)
+game.secret = { professions = true }
+check("secret professions are unavailable", status():find("professions: unavailable", 1, true) ~= nil and pcall(game.run, 3))
+game.secret = {}
+GetProfessions, game.keep = nil, GetProfessions
+check("a client without professions is fine", status():find("professions: unavailable", 1, true) ~= nil and pcall(game.run, 3))
+GetProfessions = game.keep
 
 SlashCmdList.EDGEHUD(" OFF ")
 check("off hides the strip and stops the timers", not game.EdgeHUDStrip.shown and EdgeHUDDB.enabled == false and paintsDuring(5) == 0)

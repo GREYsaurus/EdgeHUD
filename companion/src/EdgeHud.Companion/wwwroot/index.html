@@ -14,6 +14,7 @@
 				<button class="tab" type="button" role="tab" data-tab="quests" aria-selected="false">Quests<span class="tab-note" id="questsReady"></span></button>
 				<button class="tab" type="button" role="tab" data-tab="session" aria-selected="false">Session</button>
 				<button class="tab" type="button" role="tab" data-tab="guide" aria-selected="false">Guide</button>
+				<button class="tab" type="button" role="tab" data-tab="professions" aria-selected="false">Professions</button>
 			</nav>
 
 			<div class="view overview">
@@ -113,6 +114,16 @@
 					<button class="button guide-button" id="moreNotes" type="button">More notes</button>
 				</section>
 				<div class="empty" id="guideEmpty"></div>
+			</div>
+
+			<div class="view professions">
+				<div class="profession-list" id="professionList"></div>
+				<section class="card profession-now" id="professionNow"></section>
+				<section class="card" id="professionNext">
+					<span class="label">Coming up</span>
+					<div class="guide-list" id="professionSteps"></div>
+				</section>
+				<div class="empty" id="professionsEmpty"></div>
 			</div>
 		</main>
 

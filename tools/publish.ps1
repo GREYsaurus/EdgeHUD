@@ -4,7 +4,9 @@ $root = Split-Path $PSScriptRoot -Parent
 dotnet publish (Join-Path $root 'companion\src\EdgeHud.Companion') -c Release -o (Join-Path $root 'dist\EdgeHUD') --nologo
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 # Optional leveling guides, kept out of the repository. See the README.
-$guides = Join-Path $root 'guides\guides.json'
-if (Test-Path $guides) { Copy-Item $guides (Join-Path $root 'dist\EdgeHUD') }
+foreach ($name in 'guides.json', 'professions.json') {
+	$guides = Join-Path $root "guides\$name"
+	if (Test-Path $guides) { Copy-Item $guides (Join-Path $root 'dist\EdgeHUD') }
+}
 $key = & (Join-Path $PSScriptRoot 'widget-key.ps1')
 [IO.File]::WriteAllText((Join-Path $root 'dist\EdgeHUD\widget-key.txt'), $key)

@@ -9,7 +9,7 @@ namespace EdgeHud.Companion.Capture;
 public sealed class Simulator(TimeProvider clock) : IStripSource
 {
     public static readonly string[] Actions =
-        ["levelUp", "reload", "switchCharacter", "freeze", "cover", "corrupt", "closeGame", "hideValues", "levelCap", "lowSupplies", "manyQuests", "noQuests", "resume"];
+        ["levelUp", "reload", "switchCharacter", "freeze", "cover", "corrupt", "closeGame", "hideValues", "levelCap", "lowSupplies", "manyQuests", "noQuests", "skillUp", "resume"];
 
     private const int LevelCap = 60;
     private const int ImageWidth = Protocol.StripWidth + 40, ImageHeight = Protocol.StripHeight + 16, X = 20, Y = 8;
@@ -32,6 +32,11 @@ public sealed class Simulator(TimeProvider clock) : IStripSource
     [
         new() { Owner = "Thornwick", Money = 48_231, FreeSlots = 11, TotalSlots = 52, LowestDurability = 78, BrokenItems = 0, TalentPoints = 0, TrainerVisited = true, TrainerReady = 0, TrainerNextLevel = 24 },
         new() { Owner = "Brindlemoor", Money = 912, FreeSlots = 5, TotalSlots = 28, LowestDurability = 94, BrokenItems = 0, TalentPoints = 0, TrainerVisited = false },
+    ];
+    private readonly List<Profession>[] _professions =
+    [
+        [new(393, "Skinning", 141, 150), new(165, "Leatherworking", 96, 150), new(129, "First Aid", 62, 75), new(356, "Fishing", 1, 75), new(185, "Cooking", 75, 75)],
+        [new(186, "Mining", 38, 75)],
     ];
     private readonly List<QuestSnapshot>[] _quests = [Log(6), Log(2)];
 
@@ -66,6 +71,10 @@ public sealed class Simulator(TimeProvider clock) : IStripSource
                     break;
                 case "manyQuests": _quests[_active] = Log(20); break;
                 case "noQuests": _quests[_active] = []; break;
+                case "skillUp":
+                    var all = _professions[_active];
+                    for (var i = 0; i < all.Count; i++) all[i] = all[i] with { Skill = Math.Min(300, all[i].Skill + 10), Maximum = Math.Max(all[i].Maximum, Math.Min(300, (all[i].Skill + 84) / 75 * 75)) };
+                    break;
                 case "levelCap": c = c with { Level = LevelCap, Xp = 0, XpMax = 0, Rested = 0 }; break;
             }
             _nextPaint = now;
@@ -132,6 +141,7 @@ public sealed class Simulator(TimeProvider clock) : IStripSource
                 Send(Protocol.StatusMessage, Protocol.EncodeStatus(hidden ? new StatusSnapshot() : _status[_active]));
                 if (!hidden && _status[_active] is { TrainerVisited: true, TrainerReady: var ready })
                     Send(Protocol.TrainerMessage, Protocol.EncodeTrainer(new(c.Name, [.. Spells.Take(ready ?? 0)])));
+                Send(Protocol.ProfessionsMessage, Protocol.EncodeProfessions(hidden ? new ProfessionsSnapshot(null, null) : new ProfessionsSnapshot(c.Name, _professions[_active])));
                 Send(Protocol.QuestListMessage, Protocol.EncodeQuestList(hidden ? new QuestListSnapshot(null, null) : new QuestListSnapshot(c.Name, [.. quests.Select(q => q.Id)])));
                 if (!hidden) foreach (var quest in quests) Send(Protocol.QuestMessage, Protocol.EncodeQuest(quest));
             }

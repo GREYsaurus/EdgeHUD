@@ -15,7 +15,7 @@ local EVENTS = {
 	PLAYER_ENTERING_WORLD = "all", PLAYER_XP_UPDATE = "character", PLAYER_LEVEL_UP = "all", UPDATE_EXHAUSTION = "character",
 	PLAYER_UPDATE_RESTING = "character", ZONE_CHANGED = "character", ZONE_CHANGED_INDOORS = "character", ZONE_CHANGED_NEW_AREA = "character",
 	PLAYER_MONEY = "status", BAG_UPDATE_DELAYED = "status", UPDATE_INVENTORY_DURABILITY = "status", PLAYER_EQUIPMENT_CHANGED = "status",
-	TRAIT_CONFIG_UPDATED = "status", TRAIT_TREE_CURRENCY_INFO_UPDATED = "status",
+	SKILL_LINES_CHANGED = "status", TRAIT_CONFIG_UPDATED = "status", TRAIT_TREE_CURRENCY_INFO_UPDATED = "status",
 	QUEST_LOG_UPDATE = "quests", QUEST_ACCEPTED = "quests", QUEST_REMOVED = "quests", QUEST_TURNED_IN = "quests",
 	TRAINER_SHOW = "trainer", TRAINER_UPDATE = "trainer", TRAINER_SERVICE_INFO_NAME_UPDATE = "trainer", TRAINER_CLOSED = "trainer",
 }
@@ -27,7 +27,7 @@ local sequence, messageId = math.random(0, 255), math.random(0, 255)
 local lastPaint, lastQuestRead = 0, -math.huge
 local stats = { paints = 0, changes = 0, slowest = 0, slowestRead = 0 }
 
--- One message per thing: the character, the status, the trainer's spells, the list of quests, and each quest. A change only
+-- One message per thing: the character, the status, the trainer's spells, the professions, the list of quests, and each quest. A change only
 -- resends what changed. `order` is also the order of importance.
 local messages, order = {}, {}
 local stale = {} -- parts to read again before the next paint
@@ -60,11 +60,16 @@ local function status()
 	return ok and found or { name = name }
 end
 
+local function professions()
+	local ok, found = pcall(ns.ReadProfessions)
+	return ok and found or nil
+end
+
 local function readQuests()
 	local found = quests()
 	put("quest list", P.QUEST_LIST, P.EncodeQuestList(name, found))
 	local kept = {}
-	order = { "character", "status", "trainer", "quest list" }
+	order = { "character", "status", "trainer", "professions", "quest list" }
 	for _, quest in ipairs(found or {}) do
 		local key = questKeys[quest.id] or "quest " .. quest.id
 		questKeys[quest.id], kept[key] = key, true
@@ -91,6 +96,7 @@ local function read()
 		put("status", P.STATUS, P.EncodeStatus(status()))
 		local ok, spells = pcall(ns.TrainerSpells, level)
 		if ok and spells then put("trainer", P.TRAINER, P.EncodeTrainer(name, spells)) else messages.trainer = nil end
+		put("professions", P.PROFESSIONS, P.EncodeProfessions(name, professions()))
 	end
 	-- The biggest read, and its event can come many times in a row.
 	if stale.quests and now - lastQuestRead >= QUEST_INTERVAL then
@@ -171,7 +177,7 @@ local function start()
 	-- Registering an event the client doesn't know is an error; the heartbeat covers for a missing one.
 	for event in pairs(EVENTS) do pcall(events.RegisterEvent, events, event) end
 	stale.character, stale.status, stale.quests = true, true, true
-	order = { "character", "status", "trainer", "quest list" }
+	order = { "character", "status", "trainer", "professions", "quest list" }
 	heartbeat = C_Timer.NewTicker(HEARTBEAT, beat)
 	schedule()
 end
@@ -232,6 +238,9 @@ local commands = {
 		list(status(), STATUS_FIELDS)
 		local found = quests()
 		print("   quests: " .. (found and #found or "unavailable"))
+		local learned = professions()
+		if not learned then print("   professions: unavailable") end
+		for _, p in ipairs(learned or {}) do print(("   %s: %d of %d"):format(p.name, p.skill, p.maximum)) end
 	end,
 	debug = function()
 		debugging = not debugging

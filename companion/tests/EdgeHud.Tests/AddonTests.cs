@@ -52,6 +52,7 @@ public class AddonTests
         var statuses = new Dictionary<string, StatusSnapshot>();
         var lists = new Dictionary<string, QuestListSnapshot>();
         var trainers = new Dictionary<string, TrainerSnapshot>();
+        var professions = new Dictionary<string, ProfessionsSnapshot>();
         var quests = new Dictionary<uint, QuestSnapshot>();
         var assembler = new MessageAssembler();
         foreach (var line in result.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
@@ -77,6 +78,7 @@ public class AddonTests
                 case Protocol.StatusMessage: statuses[name] = Protocol.DecodeStatus(payload)!; break;
                 case Protocol.QuestListMessage: lists[name] = Protocol.DecodeQuestList(payload)!; break;
                 case Protocol.TrainerMessage: trainers[name] = Protocol.DecodeTrainer(payload)!; break;
+                case Protocol.ProfessionsMessage: professions[name] = Protocol.DecodeProfessions(payload)!; break;
                 case Protocol.QuestMessage: var quest = Protocol.DecodeQuest(payload)!; quests[quest.Id] = quest; break;
                 default: Assert.Fail($"Unknown message type {frame.Type}"); break;
             }
@@ -96,6 +98,11 @@ public class AddonTests
         Assert.False(trainers.ContainsKey("sample"));
         Assert.Equal("Thörnwick", trainers["trainer"].Owner);
         Assert.Equal([new TrainerSpell("Aimed Shot", 1, 20), new("Scatter Shot", null, 22), new("Serpent Sting", 3, 22)], trainers["trainer"].Spells);
+
+        Assert.Equal("Thörnwick", professions["sample"].Owner);
+        Assert.Equal([new Profession(393, "Skinning", 110, 150), new(356, "Fishing", 1, 75), new(185, "Köche", 75, 75)], professions["sample"].Known!);
+        Assert.Null(professions["hidden"].Known);
+        Assert.Empty(professions["long"].Known!);
 
         Assert.Equal([56u, 57u, 58u, 59u], lists["sample"].Ids!);
         Assert.Null(lists["hidden"].Ids);

@@ -30,6 +30,7 @@
 			<div><h2>XP</h2><table id="rates"></table></div>
 			<div><h2>Vitals</h2><table id="vitals"></table></div>
 			<div><h2>Class trainer</h2><table id="trainer"></table></div>
+			<div><h2>Professions</h2><table id="professions"></table></div>
 			<div><h2>Quests</h2><table id="quests"></table></div>
 		</div>
 		<script>
@@ -73,6 +74,9 @@
 					const wanted = new Set((d.advice?.spells ?? []).map(s => JSON.stringify(s)));
 					fill("trainer", !d.view.trainer ? [["No data", ""]] : d.view.trainer.length ? d.view.trainer.map(s =>
 						[`${s.name}${s.rank ? ` ${s.rank}` : ""}`, `level ${s.level}${d.advice ? wanted.has(JSON.stringify(s)) ? ", in the guide" : ", not needed" : ""}`]) : [["Nothing to learn", ""]]);
+					const professions = d.view.professions;
+					fill("professions", !professions ? [["No data", ""]] : !professions.known ? [["Professions", null]] : professions.known.length
+						? professions.known.map(p => [`${p.name} (${p.id})`, `${p.skill} of ${p.maximum}`]) : [["None learned", ""]]);
 					const log = d.view.quests;
 					fill("quests", !log ? [["No data", ""]] : !log.known ? [["Quest log", null]] : [["In the log", log.total], ["XP ready to turn in", log.readyXp],
 						...log.known.map(q => [q.id, `${q.title}${q.ready ? " (ready)" : ""}${q.failed ? " (failed)" : ""}: ${q.objectives.map(o => o.text).join(", ") || "no objectives"}`])]);

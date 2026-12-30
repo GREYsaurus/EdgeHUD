@@ -19,6 +19,12 @@ Keep the debug view open on another screen: tray icon, **Open debug view**.
 - [ ] Buy a spell: the number goes down. A cooking or weapon trainer doesn't change it
 - [ ] Level up to one with new spells: the reminder appears
 
+## Professions
+- [ ] The Professions tab lists the ones you know, with the same skill and maximum as the game's window
+- [ ] Gain a skill point: the number changes within a few seconds and the amounts left go down
+- [ ] Near 75, 150 and 225 the next rank is announced; learning it raises the maximum
+- [ ] A character without professions says so
+
 ## Guide
 - [ ] The Guide tab shows your class, with the talent and training for your level
 - [ ] The button under the talents matches how your character gets them, and is remembered

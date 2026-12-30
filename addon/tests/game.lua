@@ -147,6 +147,15 @@ C_QuestLog = {
 game.questXp = { [56] = 1500, [57] = 1350, [58] = 90, [59] = 2000 }
 function GetQuestLogRewardXP(id) if game.secret.quests then return secretValue end return game.questXp[id] end
 
+-- By slot: name, skill, maximum, id. The second primary one isn't learned.
+game.professions = { [3] = { "Skinning", 110, 150, 393 }, [7] = { "Köche", 75, 75, 185 }, [8] = { "Fishing", 1, 75, 356 } }
+function GetProfessions() if game.professions[3] then return 3, nil, nil, 8, 7 end end
+function GetProfessionInfo(slot)
+	local p = game.professions[slot]
+	if game.secret.professions then return p[1], 134400, secretValue, secretValue, 1, 0, p[4], 0 end
+	return p[1], 134400, p[2], p[3], 1, 0, p[4], 0
+end
+
 Enum = { TrainerType = { General = 0, TalentsObsolete = 1, Tradeskills = 2, Pet = 3 } }
 game.trainer = { kind = 0, filters = { available = true, unavailable = true, used = false }, services = {} }
 C_Trainer = { GetTrainerType = function() return game.trainer.kind end }
