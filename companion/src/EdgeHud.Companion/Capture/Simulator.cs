@@ -163,12 +163,12 @@ public sealed class Simulator(TimeProvider clock) : IStripSource
     {
         QuestSnapshot[] samples =
         [
-            new() { Title = "The Night Watch", Level = 24, Objectives = [Objective("Skeletal Fiend slain", 8, 15), Objective("Skeletal Horror slain", 3, 15)] },
-            new() { Title = "Worgen in the Woods", Level = 23, Ready = true, Objectives = [Objective("Nightbane Shadow Weaver slain", 6, 6)] },
-            new() { Title = "Raven Hill", Level = 22 },
-            new() { Title = "Gather Rot Blossoms for the Embalmer's Exceptionally Long Recipe", Level = 26, Objectives = [Objective("Rot Blossom", 2, 8), Objective("Vial of Spider Venom", 0, 5), Objective("Zombie Juice", 1, 1), Objective("Gooey Spider Leg", 4, 6), Objective("Skeleton Finger", 7, 10), Objective("Ghoul Fang", 0, 7)] },
-            new() { Title = "The Missing Diplomat", Level = 28, Failed = true, Objectives = [Objective("Escort Bridges to safety", 0, 1)] },
-            new() { Title = "Deliveries to Sven", Level = 21, Ready = true },
+            new() { Title = "The Night Watch", Level = 24, Xp = 2050, Objectives = [Objective("Skeletal Fiend slain", 8, 15), Objective("Skeletal Horror slain", 3, 15)] },
+            new() { Title = "Worgen in the Woods", Level = 23, Xp = 3900, Ready = true, Objectives = [Objective("Nightbane Shadow Weaver slain", 6, 6)] },
+            new() { Title = "Raven Hill", Level = 22, Xp = 850 },
+            new() { Title = "Gather Rot Blossoms for the Embalmer's Exceptionally Long Recipe", Level = 26, Xp = 1750, Objectives = [Objective("Rot Blossom", 2, 8), Objective("Vial of Spider Venom", 0, 5), Objective("Zombie Juice", 1, 1), Objective("Gooey Spider Leg", 4, 6), Objective("Skeleton Finger", 7, 10), Objective("Ghoul Fang", 0, 7)] },
+            new() { Title = "The Missing Diplomat", Level = 28, Xp = 2300, Failed = true, Objectives = [Objective("Escort Bridges to safety", 0, 1)] },
+            new() { Title = "Deliveries to Sven", Level = 21, Xp = 1600, Ready = true },
         ];
         return [.. Enumerable.Range(0, count).Select(i => samples[i % samples.Length] with { Id = (uint)(100 + i) })];
     }

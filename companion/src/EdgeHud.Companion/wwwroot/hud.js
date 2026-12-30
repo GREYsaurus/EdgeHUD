@@ -84,7 +84,7 @@
 		if (notice) [$("noticeTitle").textContent, $("noticeText").textContent] = notice;
 	}
 
-	function showCharacter(c, rates) {
+	function showCharacter(c, rates, questXp) {
 		const [className, color] = CLASSES[c.class] || [c.class, ""];
 		document.documentElement.style.setProperty("--class", color || "#f1f3f8");
 		set("name", c.name);
@@ -96,7 +96,11 @@
 		const atCap = c.xpMax === 0 || (known(c.level) && c.level === c.levelCap);
 		const hasXp = known(c.xp) && c.xpMax > 0 && !atCap;
 		const share = hasXp ? Math.min(1, c.xp / c.xpMax) : atCap ? 1 : 0;
-		const restedShare = hasXp && known(c.rested) ? Math.min(1, share + c.rested / c.xpMax) : 0;
+		// Where the bar would be after turning in every finished quest. Rested XP then starts from there.
+		const afterQuests = hasXp && questXp > 0 ? (c.xp + questXp) / c.xpMax : share;
+		const restedShare = hasXp && known(c.rested) ? Math.min(1, afterQuests + c.rested / c.xpMax) : 0;
+		$("barQuests").style.transform = `scaleX(${Math.min(1, afterQuests)})`;
+		$("questXp").textContent = afterQuests > share ? `+${amount(questXp)} from quests (${Math.floor(afterQuests * 100)}%)` : "";
 		$("barXp").style.transform = `scaleX(${share})`;
 		$("barRested").style.transform = `scaleX(${restedShare})`;
 		$("percent").textContent = hasXp ? `${Math.floor(share * 100)}%` : atCap ? "Level cap reached" : "XP unavailable";
@@ -256,7 +260,7 @@
 		showStatus(last.status);
 		$("simulated").hidden = !last.simulated;
 		if (last.character) {
-			showCharacter(last.character, last.rates);
+			showCharacter(last.character, last.rates, last.quests && last.quests.readyXp);
 			showVitals(last.vitals);
 			showQuests(last.quests);
 			showGuide(last.character);

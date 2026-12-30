@@ -13,7 +13,13 @@ public enum HudStatus
 
 /// <param name="Total">Quests in the log. Those not in <paramref name="Known"/> are still on their way.</param>
 /// <param name="Known">In log order. Null when the log could not be read.</param>
-public sealed record QuestLogView(int Total, IReadOnlyList<QuestSnapshot>? Known);
+public sealed record QuestLogView(int Total, IReadOnlyList<QuestSnapshot>? Known)
+{
+    /// <summary>XP from turning in every finished quest. Null while part of it is unknown, so it is never too low.</summary>
+    public long? ReadyXp => Known is null || Known.Count < Total || Known.Any(q => q is { Ready: true, Failed: false, Xp: null })
+        ? null
+        : Known.Where(q => q is { Ready: true, Failed: false }).Sum(q => q.Xp!.Value);
+}
 
 /// <param name="Vitals">Null until the addon has sent it, like <paramref name="Quests"/>.</param>
 public sealed record HudView(HudStatus Status, double? AgeSeconds, CharacterSnapshot? Character, XpRates? Rates, StatusSnapshot? Vitals, QuestLogView? Quests);

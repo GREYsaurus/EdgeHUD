@@ -70,7 +70,7 @@
 					fill("rates", d.view.rates ? Object.entries(d.view.rates).map(([k, v]) => [k, v ?? "not yet"]) : [["No data", ""]]);
 					fill("vitals", d.view.vitals ? Object.entries(d.view.vitals) : [["No data", ""]]);
 					const log = d.view.quests;
-					fill("quests", !log ? [["No data", ""]] : !log.known ? [["Quest log", null]] : [["In the log", log.total],
+					fill("quests", !log ? [["No data", ""]] : !log.known ? [["Quest log", null]] : [["In the log", log.total], ["XP ready to turn in", log.readyXp],
 						...log.known.map(q => [q.id, `${q.title}${q.ready ? " (ready)" : ""}${q.failed ? " (failed)" : ""}: ${q.objectives.map(o => o.text).join(", ") || "no objectives"}`])]);
 					if (d.simulatorActions && $("simulator").hidden) {
 						$("simulator").hidden = false;

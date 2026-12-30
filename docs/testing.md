@@ -9,6 +9,8 @@ Keep the debug view open on another screen: tray icon, **Open debug view**.
 - [ ] Accept, abandon and turn in a quest: the list follows
 - [ ] With more than 6 quests: the arrows change the page
 
+- [ ] The gold part of the XP bar adds up the finished quests' XP. Turn one in: the purple part grows by that much
+
 ## Supplies and reminders
 - [ ] Gold, free bag slots and durability match the game. A quiver or ammo pouch doesn't count
 - [ ] Loot, sell and repair: each shows within a second

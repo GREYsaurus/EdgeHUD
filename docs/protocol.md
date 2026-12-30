@@ -87,6 +87,7 @@ One message per quest, so progress in one quest doesn't resend the others.
 | 3 | Level | u8 |
 | 4 | Flags: `1` ready to turn in, `2` failed | u8 |
 | 5 | An objective, repeated: done (u16), needed (u16), finished (u8), text cut at 80 bytes | |
+| 6 | XP for turning it in at the current level | u32 |
 
 ### Quest list (4)
 

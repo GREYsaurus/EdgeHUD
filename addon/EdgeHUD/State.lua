@@ -142,6 +142,7 @@ function ns.ReadQuests()
 					id = id, title = plain(info.title, "string"), level = plain(info.level, "number"), objectives = objectives(id),
 					ready = plain(first(C_QuestLog.ReadyForTurnIn, id), "boolean") or plain(first(C_QuestLog.IsComplete, id), "boolean") or false,
 					failed = plain(first(C_QuestLog.IsFailed, id), "boolean") or false,
+					xp = plain(first(GetQuestLogRewardXP, id), "number"), -- at the current level
 				}
 			end
 		end

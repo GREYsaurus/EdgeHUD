@@ -99,6 +99,8 @@ public class AddonTests
         Assert.Equal([new QuestObjective("8/15 Skeletal Fiend slain", 8, 15, false), new QuestObjective("3/15 Skeletal Horror slain", 3, 15, false)], quests[56].Objectives);
         Assert.Equal(("Wörgen in the Woods", true), (quests[57].Title, quests[57].Ready));
         Assert.Empty(quests[58].Objectives);
+        Assert.Equal([1500L, 1350L, 90L, 2000L], new uint[] { 56, 57, 58, 59 }.Select(id => quests[id].Xp!.Value));
+        Assert.Null(quests[90].Xp);
         Assert.True(quests[59].Failed);
         Assert.Equal(text, quests[90].Title);
         Assert.Equal(6, quests[90].Objectives.Count);

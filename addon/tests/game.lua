@@ -144,6 +144,9 @@ C_QuestLog = {
 	IsFailed = function(id) return quest(id)[6] or false end,
 }
 
+game.questXp = { [56] = 1500, [57] = 1350, [58] = 90, [59] = 2000 }
+function GetQuestLogRewardXP(id) if game.secret.quests then return secretValue end return game.questXp[id] end
+
 Enum = { TrainerType = { General = 0, TalentsObsolete = 1, Tradeskills = 2, Pet = 3 } }
 game.trainer = { kind = 0, filters = { available = true, unavailable = true, used = false }, services = {} }
 C_Trainer = { GetTrainerType = function() return game.trainer.kind end }

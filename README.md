@@ -63,6 +63,8 @@ The HUD has four tabs: Overview, Quests, Session and Guide. Tapping them only ch
 - **Class trainer** needs you to open your trainer's window once, with the Available and Unavailable filters
   on. The addon remembers that list per character and counts the spells your level has reached since.
 - **Gold gained** is what you have now minus what you had when the session started.
+- **The gold part of the XP bar** is where you would be after turning in every finished quest. It can go past
+  100%. Rested XP is drawn after it.
 - **Unavailable** means the game didn't let the addon read that value.
 - **Not live** means nothing new arrived for 6 seconds: a loading screen, a minimized game, or a problem.
 

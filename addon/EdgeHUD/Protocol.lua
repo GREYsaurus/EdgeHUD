@@ -93,7 +93,7 @@ function P.EncodeStatus(s)
 end
 
 function P.EncodeQuest(q)
-	local parts = { u32(1, q.id), text(2, q.title), u8(3, q.level), u8(4, (q.ready and 1 or 0) + (q.failed and 2 or 0)) }
+	local parts = { u32(1, q.id), text(2, q.title), u8(3, q.level), u8(4, (q.ready and 1 or 0) + (q.failed and 2 or 0)), u32(6, q.xp) }
 	for _, o in ipairs(q.objectives) do
 		local value = u16bytes(o.done) .. u16bytes(o.needed) .. char(o.finished and 1 or 0) .. cut(o.text, MAX_OBJECTIVE)
 		parts[#parts + 1] = char(5, #value) .. value

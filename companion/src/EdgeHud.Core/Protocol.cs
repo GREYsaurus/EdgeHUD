@@ -219,6 +219,7 @@ public static class Protocol
         w.Text(2, q.Title);
         w.U8(3, q.Level);
         w.U8(4, (q.Ready ? 1 : 0) | (q.Failed ? 2 : 0));
+        w.U32(6, q.Xp);
         foreach (var o in q.Objectives)
         {
             var value = new byte[5];
@@ -243,6 +244,7 @@ public static class Protocol
                 case 2: q = q with { Title = Text(value) }; break;
                 case 3 when value.Length == 1: q = q with { Level = value[0] }; break;
                 case 4 when value.Length == 1: q = q with { Ready = (value[0] & 1) != 0, Failed = (value[0] & 2) != 0 }; break;
+                case 6 when value.Length == 4: q = q with { Xp = U32(value) }; break;
                 case 5 when value.Length >= 5:
                     objectives.Add(new QuestObjective(Text(value[5..]), BinaryPrimitives.ReadUInt16BigEndian(value),
                         BinaryPrimitives.ReadUInt16BigEndian(value.AsSpan(2)), value[4] != 0));
@@ -320,6 +322,8 @@ public sealed record QuestSnapshot
     public int? Level { get; init; }
     public bool Ready { get; init; }
     public bool Failed { get; init; }
+    /// <summary>What turning it in gives at the current level.</summary>
+    public long? Xp { get; init; }
     public IReadOnlyList<QuestObjective> Objectives { get; init; } = [];
 }
 

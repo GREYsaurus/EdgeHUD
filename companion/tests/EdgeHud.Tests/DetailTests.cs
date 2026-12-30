@@ -51,7 +51,7 @@ public class DetailTests
     [Fact]
     public void Quests_survive_encode_and_decode()
     {
-        foreach (var quest in new[] { Quest(4_000_000_000), Quest(7) with { Ready = true }, Quest(8) with { Failed = true, Title = null, Level = null, Objectives = [] } })
+        foreach (var quest in new[] { Quest(4_000_000_000), Quest(7) with { Ready = true, Xp = 1350 }, Quest(8) with { Failed = true, Title = null, Level = null, Objectives = [] } })
             Same(quest, Protocol.DecodeQuest(Protocol.EncodeQuest(quest))!);
         Assert.Null(Protocol.DecodeQuest([]));
         Assert.Null(Protocol.DecodeQuest(Protocol.EncodeQuest(Quest(1)).AsSpan()[..^1]));
@@ -85,6 +85,27 @@ public class DetailTests
         Assert.True(_engine.View().Quests!.Known![1].Objectives[0].Finished);
         List(1);
         Assert.Equal([1u], _engine.View().Quests!.Known!.Select(q => q.Id));
+    }
+
+    [Fact]
+    public void Ready_xp_counts_finished_quests_and_waits_until_all_are_known()
+    {
+        Send(ProtocolTests.Sample);
+        List(1, 2, 3, 4);
+        Send(Quest(1) with { Ready = true, Xp = 1000 });
+        Send(Quest(2) with { Xp = 5000 });
+        Send(Quest(3) with { Ready = true, Failed = true, Xp = 7000 });
+        Assert.Null(_engine.View().Quests!.ReadyXp);
+        Send(Quest(4) with { Ready = true, Xp = 250 });
+        Assert.Equal(1250, _engine.View().Quests!.ReadyXp);
+        Send(Quest(4) with { Ready = true });
+        Assert.Null(_engine.View().Quests!.ReadyXp);
+        Send(Quest(4));
+        Assert.Equal(1000, _engine.View().Quests!.ReadyXp);
+        List(2);
+        Assert.Equal(0, _engine.View().Quests!.ReadyXp);
+        List(null);
+        Assert.Null(_engine.View().Quests!.ReadyXp);
     }
 
     [Fact]
