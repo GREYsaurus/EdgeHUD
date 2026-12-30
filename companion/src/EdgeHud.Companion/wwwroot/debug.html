@@ -62,7 +62,7 @@
 						["Time per capture", `${d.capture.captureMilliseconds.toFixed(2)} ms`],
 						["Last result", d.stats.lastResult], ["Sequence", d.stats.sequence ?? "none yet"],
 						["Captures", d.stats.captures], ["New frames", d.stats.accepted], ["Repeats", d.stats.repeats],
-						["Connected displays", d.clients], ["Last refused origin", d.lastRefusedOrigin ?? "none"],
+						["Connected displays", d.clients], ["Last refused origin", d.lastRefusedOrigin ?? "none"], ["Guides", d.guides],
 					]);
 					const rejected = Object.entries(d.stats.rejected);
 					fill("rejected", rejected.length ? rejected : [["None", ""]]);

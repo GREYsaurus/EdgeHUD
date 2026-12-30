@@ -13,6 +13,7 @@
 				<button class="tab" type="button" role="tab" data-tab="overview" aria-selected="true">Overview</button>
 				<button class="tab" type="button" role="tab" data-tab="quests" aria-selected="false">Quests<span class="tab-note" id="questsReady"></span></button>
 				<button class="tab" type="button" role="tab" data-tab="session" aria-selected="false">Session</button>
+				<button class="tab" type="button" role="tab" data-tab="guide" aria-selected="false">Guide</button>
 			</nav>
 
 			<div class="view overview">
@@ -92,6 +93,24 @@
 					<span class="figure" id="sessionMoney"></span>
 				</section>
 				<button class="button reset" id="reset" type="button">Reset session</button>
+			</div>
+
+			<div class="view guide">
+				<section class="card">
+					<span class="label">Talents</span>
+					<div class="guide-list" id="guideTalents"></div>
+					<button class="button guide-button" id="talentMode" type="button"></button>
+				</section>
+				<section class="card">
+					<span class="label">Class trainer</span>
+					<div class="guide-list" id="guideTraining"></div>
+				</section>
+				<section class="card">
+					<span class="label">Notes</span>
+					<div class="guide-list" id="guideNotes"></div>
+					<button class="button guide-button" id="moreNotes" type="button">More notes</button>
+				</section>
+				<div class="empty" id="guideEmpty"></div>
 			</div>
 		</main>
 

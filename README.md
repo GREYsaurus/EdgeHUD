@@ -49,7 +49,7 @@ Use **Windowed** or **Windowed (Fullscreen)** in WoW.
 `/edgehud on`, `off`, `status` or `debug`. The strip is 396 x 9 pixels in the bottom-left corner. It
 also shows up in screenshots and streams, and has your character's name, realm, location, gold and quests in it.
 
-The HUD has three tabs: Overview, Quests and Session. Tapping them only changes the HUD.
+The HUD has four tabs: Overview, Quests, Session and Guide. Tapping them only changes the HUD.
 
 ## How the numbers work
 
@@ -91,6 +91,25 @@ rejected frames.
 
 With `Window`, Windows gives the companion a picture of the whole game window on the graphics card. Only
 the strip's rectangle is copied out of it and decoded.
+
+## Guides
+
+The Guide tab shows the next talents, what to train and notes for your class and level. The guides themselves
+aren't part of this project. To add your own, write `guides\guides.json`, which git ignores, and run
+`tools\publish.ps1`:
+
+```json
+{
+  "ROGUE": {
+    "talents": [{ "from": 5, "to": 6, "name": "Talent", "rank": "2/2", "laterFrom": 10, "laterTo": 11 }],
+    "training": [{ "level": 4, "buy": "Spells to buy", "skip": "Spells that can wait" }],
+    "notes": [{ "topic": "Topic", "text": "Text" }]
+  }
+}
+```
+
+`from` and `to` are the levels for characters that get talents five levels early, `laterFrom` and `laterTo`
+for the others. The button under the talents switches between them.
 
 ## Development
 

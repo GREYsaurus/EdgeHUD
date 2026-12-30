@@ -28,6 +28,13 @@
 	let paceMode = "recent";
 	let questPage = 0;
 	let questsShown = "";
+	let guide = null;
+	let guideShown = "";
+	let notesFrom = 0;
+	let notesNext = 0;
+	// Some characters get their talents five levels early; the guide has both sets of levels.
+	let earlyTalents = true;
+	try { earlyTalents = localStorage.getItem("talents") !== "standard"; } catch { /* not remembered */ }
 	let last = null;
 	let socket = null;
 	let silenceTimer = 0;
@@ -183,6 +190,67 @@
 		$("questGrid").replaceChildren(...page.map(questCard));
 	}
 
+	const levels = (from, to) => (from === to ? `Level ${from}` : `Levels ${from}–${to}`);
+
+	function entry(now, when, title, ...details) {
+		const e = element(`entry${now ? " now" : ""}`, "");
+		if (when) e.append(element("entry-when", when));
+		if (title) e.append(element("entry-title", title));
+		for (const [className, text] of details) if (text) e.append(element(className, text));
+		return e;
+	}
+
+	// Adds as many entries as fit, at least one, and returns how many that was.
+	function fillList(id, entries) {
+		const list = $(id);
+		list.replaceChildren();
+		for (const [i, e] of entries.entries()) {
+			list.append(e);
+			if (i > 0 && list.scrollHeight > list.clientHeight) {
+				e.remove();
+				return i;
+			}
+		}
+		return entries.length;
+	}
+
+	function talentEntries(level) {
+		const [from, to] = earlyTalents ? ["from", "to"] : ["laterFrom", "laterTo"];
+		const left = (guide.talents || []).filter(t => t[to] >= level).sort((a, b) => a[from] - b[from]);
+		if (!left.length) return [entry(true, "", "All talents are placed")];
+		return left.map((t, i) => entry(i === 0, `${levels(t[from], t[to])}${t[from] <= level ? ", now" : ""}`, t.name, ["entry-rank", t.rank]));
+	}
+
+	function trainingEntries(level) {
+		const rows = guide.training || [];
+		const current = rows.findLastIndex(r => r.level <= level);
+		const shown = rows.slice(Math.max(0, current));
+		if (!shown.length) return [entry(true, "", "Nothing listed")];
+		return shown.map((r, i) => entry(i === 0 && current >= 0, `Level ${r.level}${i === 0 && current >= 0 ? ", latest" : ""}`, r.buy || "Nothing you need",
+			["entry-skip", r.skip && `Can wait or skip: ${r.skip}`]));
+	}
+
+	function showGuide(c) {
+		if ($("hud").dataset.tab !== "guide") return; // sizes can only be measured while it is on screen
+		const usable = guide && known(c.level);
+		const key = JSON.stringify([c.class, Boolean(guide), c.level, earlyTalents, notesFrom, innerWidth, innerHeight]);
+		if (key === guideShown) return;
+		guideShown = key;
+		for (const card of document.querySelectorAll(".guide .card")) card.hidden = !usable;
+		$("guideEmpty").hidden = Boolean(usable);
+		$("guideEmpty").textContent = guide ? "Your level is unavailable" : "There is no guide for this class in guides.json";
+		if (!usable) return;
+
+		$("talentMode").textContent = earlyTalents ? "Five levels early" : "Standard levels";
+		fillList("guideTalents", talentEntries(c.level));
+		fillList("guideTraining", trainingEntries(c.level));
+		const notes = guide.notes || [];
+		const fitted = fillList("guideNotes", notes.slice(notesFrom).map(n => entry(false, "", n.topic, ["entry-text", n.text])));
+		notesNext = notesFrom + fitted < notes.length ? notesFrom + fitted : 0;
+		$("moreNotes").hidden = notesFrom === 0 && notesNext === 0;
+		$("moreNotes").textContent = notesNext ? "More notes" : "Back to the first";
+	}
+
 	function render() {
 		if (!last) return;
 		showStatus(last.status);
@@ -191,6 +259,7 @@
 			showCharacter(last.character, last.rates);
 			showVitals(last.vitals);
 			showQuests(last.quests);
+			showGuide(last.character);
 		}
 		if (last.status === "stale") $("banner").textContent = `Not live. Last update ${ago(last.ageSeconds)}`;
 	}
@@ -215,7 +284,14 @@
 		mine.onmessage = event => {
 			if (socket !== mine) return;
 			heard();
-			last = JSON.parse(event.data);
+			const message = JSON.parse(event.data);
+			if ("guideClass" in message) {
+				guide = message.guide;
+				guideShown = "";
+				notesFrom = 0;
+				return;
+			}
+			last = message;
 			render();
 		};
 		mine.onclose = lost;
@@ -231,7 +307,18 @@
 			$("hud").dataset.tab = tab.dataset.tab;
 			for (const other of document.querySelectorAll(".tab")) other.setAttribute("aria-selected", String(other === tab));
 			disarmReset();
+			guideShown = "";
+			render();
 		});
+	$("talentMode").addEventListener("click", () => {
+		earlyTalents = !earlyTalents;
+		try { localStorage.setItem("talents", earlyTalents ? "early" : "standard"); } catch { /* not remembered */ }
+		render();
+	});
+	$("moreNotes").addEventListener("click", () => {
+		notesFrom = notesNext;
+		render();
+	});
 	for (const [id, step] of [["pageUp", -1], ["pageDown", 1]])
 		$(id).addEventListener("click", () => {
 			questPage = Math.max(0, questPage + step);

@@ -17,6 +17,11 @@ Keep the debug view open on another screen: tray icon, **Open debug view**.
 - [ ] Buy a spell: the number goes down. A cooking or weapon trainer doesn't change it
 - [ ] Level up to one with new spells: the reminder appears
 
+## Guide
+- [ ] The Guide tab shows your class, with the talent and training for your level
+- [ ] The button under the talents matches how your character gets them, and is remembered
+- [ ] Level up: both lists move on. Switch to another class: its guide appears
+
 ## Tabs
 - [ ] Each tab opens on the first touch, and tapping doesn't stop your character from running
 - [ ] Session: gold gained matches what you earned. Reset session needs two taps

@@ -3,7 +3,7 @@
   "id": "com.greysaurus.edgehud",
   "name": "EdgeHUD",
   "description": "Level, XP, quests and supplies from World of Warcraft Forever. Needs the EdgeHUD companion app.",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "preview_icon": "resources/icon.svg",
   "min_app_version": "5.47",
   "min_framework_version": "1.0.0",

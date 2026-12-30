@@ -41,6 +41,8 @@ public static class HudServer
         var keyFile = Path.Combine(AppContext.BaseDirectory, "widget-key.txt");
         var widgetKey = File.Exists(keyFile) ? File.ReadAllText(keyFile).Trim() : "";
 
+        var guides = GuideBook.Load(Path.Combine(AppContext.BaseDirectory, "guides.json"));
+
         var app = builder.Build();
         app.Use(async (context, next) =>
         {
@@ -71,7 +73,7 @@ public static class HudServer
             Interlocked.Increment(ref _clients);
             try
             {
-                await Talk(socket, engine, simulator is not null, app.Lifetime.ApplicationStopping, context.RequestAborted);
+                await Talk(socket, engine, guides, simulator is not null, app.Lifetime.ApplicationStopping, context.RequestAborted);
             }
             finally
             {
@@ -90,6 +92,7 @@ public static class HudServer
                 image = debug.Image is { } i ? new { i.Width, i.Height, i.Bgra } : null,
                 clients = Clients,
                 lastRefusedOrigin = _lastRefusedOrigin,
+                guides = guides.Problem ?? $"{guides.Count} classes",
                 simulatorActions = simulator is null ? null : Simulator.Actions,
             }, Json);
         });
@@ -121,7 +124,7 @@ public static class HudServer
         return false;
     }
 
-    private static async Task Talk(WebSocket socket, HudEngine engine, bool simulated, CancellationToken stopping, CancellationToken aborted)
+    private static async Task Talk(WebSocket socket, HudEngine engine, GuideBook guides, bool simulated, CancellationToken stopping, CancellationToken aborted)
     {
         using var ended = CancellationTokenSource.CreateLinkedTokenSource(stopping, aborted);
         var listening = Listen(socket, engine, ended);
@@ -130,9 +133,17 @@ public static class HudServer
             using var timer = new PeriodicTimer(TimeSpan.FromMilliseconds(250));
             byte[] last = [];
             var ticksSinceSend = 0;
+            string? guideClass = null;
             do
             {
                 var view = engine.View();
+                // The guide is the biggest part and only changes with the class, so it travels on its own.
+                if (view.Character?.Class is { } now && now != guideClass)
+                {
+                    guideClass = now;
+                    var guide = JsonSerializer.SerializeToUtf8Bytes(new { guideClass, guide = guides.For(now) }, Json);
+                    await socket.SendAsync(guide, WebSocketMessageType.Text, true, ended.Token);
+                }
                 // The age only matters once data is stale; leaving it out keeps unchanged messages identical.
                 if (view.Status != HudStatus.Stale) view = view with { AgeSeconds = null };
                 var message = JsonSerializer.SerializeToUtf8Bytes(new { simulated, view.Status, view.AgeSeconds, view.Character, view.Rates, view.Vitals, view.Quests }, Json);

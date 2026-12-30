@@ -56,7 +56,7 @@ html, body {
 .tab-note:empty { display: none; }
 
 .view { display: none; min-width: 0; min-height: 0; gap: calc(24 * var(--u)); }
-#hud[data-tab="overview"] .overview, #hud[data-tab="quests"] .quests, #hud[data-tab="session"] .session { display: grid; }
+#hud[data-tab="overview"] .overview, #hud[data-tab="quests"] .quests, #hud[data-tab="session"] .session, #hud[data-tab="guide"] .guide { display: grid; }
 .overview { grid-template: 1fr calc(200 * var(--u)) / calc(740 * var(--u)) 1fr 1fr calc(520 * var(--u)); }
 
 .label { font-size: calc(36 * var(--u)); color: var(--quiet); }
@@ -123,6 +123,20 @@ button:focus-visible { outline: calc(5 * var(--u)) solid var(--rested-text); out
 .session { grid-template: 1fr calc(130 * var(--u)) / repeat(4, minmax(0, 1fr)); }
 .reset { grid-column: 1 / -1; color: var(--text); }
 .reset.armed { border-color: var(--warn); color: var(--warn); }
+
+.guide { grid-template: minmax(0, 1fr) / minmax(0, 27fr) minmax(0, 40fr) minmax(0, 33fr); gap: calc(20 * var(--u)); }
+.guide .card { min-height: 0; }
+.guide-list { flex: 1; align-self: stretch; min-height: 0; overflow: hidden; font-size: calc(34 * var(--u)); line-height: 1.25; }
+.entry { padding: calc(10 * var(--u)) 0; color: var(--quiet); }
+.entry + .entry { border-top: calc(2 * var(--u)) solid var(--line); }
+.entry.now, .entry.now .entry-title { color: var(--text); }
+.entry-title { font-weight: 600; }
+.entry.now .entry-title { font-size: calc(42 * var(--u)); }
+.entry-when { font-size: calc(30 * var(--u)); }
+.entry.now .entry-when { color: var(--class); }
+.entry-skip { color: var(--quiet); font-size: calc(30 * var(--u)); }
+.guide-button { flex: none; align-self: stretch; height: calc(92 * var(--u)); margin-top: calc(12 * var(--u)); font-size: calc(36 * var(--u)); color: var(--text); }
+.guide .card[hidden], .guide-button[hidden] { display: none; }
 
 .xp { grid-column: 1 / -1; display: flex; flex-direction: column; gap: calc(12 * var(--u)); }
 .xp-text { display: flex; align-items: baseline; gap: calc(36 * var(--u)); font-size: calc(48 * var(--u)); white-space: nowrap; }
