@@ -124,14 +124,19 @@ that file are the game's skill line ids, which the debug view lists:
     "name": "Cooking",
     "ranks": [{ "name": "Journeyman", "cap": 75, "skill": 50, "level": 10, "how": "Trainer" }],
     "steps": [
-      { "from": 1, "to": 40, "name": "Recipe", "crafts": 45, "materials": [{ "name": "Meat", "count": 90 }], "source": "Trainer" },
+      { "from": 1, "to": 40, "name": "Recipe", "crafts": 45, "materials": [{ "name": "Meat", "count": 90, "id": 769 }], "source": "Trainer",
+        "recipe": 1234, "learnFrom": [{ "name": "Trainer name", "zone": "Zone", "side": "Alliance" }] },
       { "from": 40, "to": 300, "name": "Something to gather", "where": "Zones", "note": "Text" }
     ]
   }
 }
 ```
 
-`crafts` and `materials` are for the whole step.
+`crafts` and `materials` are for the whole step. With an item `id` the tab also shows how many you have in your
+bags and in the bank. The addon only counts the items listed in `addon\EdgeHUD\Materials.lua`.
+`source` is `Trainer` or the name of the recipe item. With the spell id in `recipe` it and `learnFrom` only show
+while you don't have the recipe; the addon checks the ones in `addon\EdgeHUD\Recipes.lua`. Leave out `side` for
+people both sides can visit.
 
 ## Development
 

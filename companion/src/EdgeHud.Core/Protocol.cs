@@ -17,7 +17,7 @@ public static class Protocol
     public const int MaxPages = 32, MaxTextBytes = 48, MaxObjectiveBytes = 80, MaxQuests = 60;
 
     public const byte Version = 1;
-    public const byte CharacterMessage = 1, StatusMessage = 2, QuestMessage = 3, QuestListMessage = 4, TrainerMessage = 5, ProfessionsMessage = 6;
+    public const byte CharacterMessage = 1, StatusMessage = 2, QuestMessage = 3, QuestListMessage = 4, TrainerMessage = 5, ProfessionsMessage = 6, MaterialsMessage = 7, RecipesMessage = 8;
 
     /// <summary>Black, white, red, green, blue, cyan, magenta, yellow. Bit 2 is red, bit 0 is blue.</summary>
     public static ReadOnlySpan<byte> References => [0b000, 0b111, 0b100, 0b010, 0b001, 0b011, 0b101, 0b110];
@@ -303,6 +303,61 @@ public static class Protocol
         return new ProfessionsSnapshot(owner, known);
     }
 
+    public static byte[] EncodeMaterials(MaterialsSnapshot materials)
+    {
+        var w = new FieldWriter();
+        w.Text(1, materials.Owner);
+        if (materials.Known is not { } known) return w.Bytes;
+        w.U8(2, known.Count);
+        foreach (var m in known)
+            w.Raw(3, [(byte)(m.Id >> 24), (byte)(m.Id >> 16), (byte)(m.Id >> 8), (byte)m.Id, (byte)(m.Bags >> 8), (byte)m.Bags, (byte)(m.Bank >> 8), (byte)m.Bank]);
+        return w.Bytes;
+    }
+
+    /// <summary>Null when the field list itself is malformed.</summary>
+    public static MaterialsSnapshot? DecodeMaterials(ReadOnlySpan<byte> payload)
+    {
+        if (ReadFields(payload) is not { } fields) return null;
+        string? owner = null;
+        List<OwnedItem>? known = null;
+        foreach (var (id, value) in fields)
+            switch (id)
+            {
+                case 1: owner = Text(value); break;
+                case 2: known = []; break;
+                case 3 when value.Length == 8: known?.Add(new OwnedItem(U32(value[..4]), value[4] << 8 | value[5], value[6] << 8 | value[7])); break;
+            }
+        return new MaterialsSnapshot(owner, known);
+    }
+
+    public static byte[] EncodeRecipes(RecipesSnapshot recipes)
+    {
+        var w = new FieldWriter();
+        w.Text(1, recipes.Owner);
+        if (recipes.Side is { } side) w.U8(4, side == "Alliance" ? 1 : 2);
+        if (recipes.Known is not { } known) return w.Bytes;
+        w.U8(2, known.Count);
+        foreach (var id in known) w.Raw(3, [(byte)(id >> 24), (byte)(id >> 16), (byte)(id >> 8), (byte)id]);
+        return w.Bytes;
+    }
+
+    /// <summary>Null when the field list itself is malformed.</summary>
+    public static RecipesSnapshot? DecodeRecipes(ReadOnlySpan<byte> payload)
+    {
+        if (ReadFields(payload) is not { } fields) return null;
+        string? owner = null, side = null;
+        List<long>? known = null;
+        foreach (var (id, value) in fields)
+            switch (id)
+            {
+                case 1: owner = Text(value); break;
+                case 2: known ??= []; break;
+                case 3 when value.Length == 4: known?.Add(U32(value)); break;
+                case 4 when value.Length == 1: side = value[0] switch { 1 => "Alliance", 2 => "Horde", _ => null }; break;
+            }
+        return new RecipesSnapshot(owner, side, known);
+    }
+
     public static byte[] EncodeQuestList(QuestListSnapshot list)
     {
         var w = new FieldWriter();
@@ -390,6 +445,16 @@ public sealed record Profession(int Id, string Name, int Skill, int Maximum);
 
 /// <param name="Known">Null when they could not be read.</param>
 public sealed record ProfessionsSnapshot(string? Owner, IReadOnlyList<Profession>? Known);
+
+/// <param name="Bank">The character's bank and the account bank together.</param>
+public sealed record OwnedItem(long Id, int Bags, int Bank);
+
+/// <param name="Known">The crafting materials you have. Null when they could not be counted.</param>
+public sealed record MaterialsSnapshot(string? Owner, IReadOnlyList<OwnedItem>? Known);
+
+/// <param name="Side">Alliance or Horde. Null when unknown.</param>
+/// <param name="Known">Spell ids of the recipes you know. Null when they could not be read.</param>
+public sealed record RecipesSnapshot(string? Owner, string? Side, IReadOnlyList<long>? Known);
 
 /// <summary>Which quests are in the log, in order. Null ids mean the log could not be read.</summary>
 public sealed record QuestListSnapshot(string? Owner, IReadOnlyList<uint>? Ids);

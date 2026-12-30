@@ -153,7 +153,7 @@ public static class HudServer
                 }
                 // The age only matters once data is stale; leaving it out keeps unchanged messages identical.
                 if (view.Status != HudStatus.Stale) view = view with { AgeSeconds = null };
-                var message = JsonSerializer.SerializeToUtf8Bytes(new { simulated, view.Status, view.AgeSeconds, view.Character, view.Rates, view.Vitals, view.Quests, view.Professions, advice = Advice(view, guides) }, Json);
+                var message = JsonSerializer.SerializeToUtf8Bytes(new { simulated, view.Status, view.AgeSeconds, view.Character, view.Rates, view.Vitals, view.Quests, view.Professions, view.Materials, view.Recipes, advice = Advice(view, guides) }, Json);
                 // At least once a second, so the page can tell a quiet moment from a dead connection.
                 if (++ticksSinceSend < 4 && message.AsSpan().SequenceEqual(last)) continue;
                 await socket.SendAsync(message, WebSocketMessageType.Text, true, ended.Token);

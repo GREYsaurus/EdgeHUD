@@ -147,6 +147,23 @@ C_QuestLog = {
 game.questXp = { [56] = 1500, [57] = 1350, [58] = 90, [59] = 2000 }
 function GetQuestLogRewardXP(id) if game.secret.quests then return secretValue end return game.questXp[id] end
 
+-- By item id: in the bags, in the bank, in the account bank.
+game.items = { [2318] = { 40, 15, 5 }, [2589] = { 0, 70000, 0 }, [4289] = { 3, 0, 0 }, [6948] = { 1, 0, 0 } }
+C_Item = { GetItemCount = function(id, bank, _, _, account)
+	if game.secret.items then return secretValue end
+	local item = game.items[id] or { 0, 0, 0 }
+	return item[1] + (bank and item[2] or 0) + (account and item[3] or 0)
+end }
+
+-- By spell id.
+game.recipes = { [2331] = true, [1297122] = true, [133] = true }
+game.side = "Horde"
+C_SpellBook = { IsSpellKnown = function(id)
+	if game.secret.recipes then return secretValue end
+	return game.recipes[id] or false
+end }
+function UnitFactionGroup() return game.secret.recipes and secretValue or game.side end
+
 -- By slot: name, skill, maximum, id. The second primary one isn't learned.
 game.professions = { [3] = { "Skinning", 110, 150, 393 }, [7] = { "Köche", 75, 75, 185 }, [8] = { "Fishing", 1, 75, 356 } }
 function GetProfessions() if game.professions[3] then return 3, nil, nil, 8, 7 end end

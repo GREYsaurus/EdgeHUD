@@ -10,7 +10,7 @@ ns.Protocol = P
 
 P.COLUMNS, P.ROWS, P.CELL = 132, 3, 3
 P.MARGIN_LEFT = 24
-P.CHARACTER, P.STATUS, P.QUEST, P.QUEST_LIST, P.TRAINER, P.PROFESSIONS = 1, 2, 3, 4, 5, 6
+P.CHARACTER, P.STATUS, P.QUEST, P.QUEST_LIST, P.TRAINER, P.PROFESSIONS, P.MATERIALS, P.RECIPES = 1, 2, 3, 4, 5, 6, 7, 8
 
 -- Black, white, red, green, blue, cyan, magenta, yellow. Bit 2 is red, bit 0 is blue.
 P.REFERENCES = { 0, 7, 4, 2, 1, 3, 5, 6 }
@@ -120,6 +120,23 @@ function P.EncodeProfessions(name, professions)
 		local value = u16bytes(p.id) .. u16bytes(p.skill) .. u16bytes(p.maximum) .. cut(p.name, MAX_TEXT)
 		parts[#parts + 1] = char(3, #value) .. value
 	end
+	return table.concat(parts)
+end
+
+-- Like the professions: materials is nil when they could not be read.
+function P.EncodeMaterials(name, materials)
+	if not materials then return text(1, name) end
+	local parts = { text(1, name), u8(2, #materials) }
+	for _, m in ipairs(materials) do parts[#parts + 1] = char(3, 8) .. u32bytes(m.id) .. u16bytes(m.bags) .. u16bytes(m.bank) end
+	return table.concat(parts)
+end
+
+-- known is nil when the recipes could not be read, side when that is unknown.
+function P.EncodeRecipes(name, side, known)
+	local parts = { text(1, name) }
+	if side then parts[#parts + 1] = u8(4, side == "Alliance" and 1 or 2) end
+	if known then parts[#parts + 1] = u8(2, #known) end
+	for _, id in ipairs(known or {}) do parts[#parts + 1] = char(3, 4) .. u32bytes(id) end
 	return table.concat(parts)
 end
 

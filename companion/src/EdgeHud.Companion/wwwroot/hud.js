@@ -281,7 +281,46 @@
 		return { attention: stuck || (reached && !tooLow), text, how: rank.how === "Trainer" ? "From a trainer" : rank.how, tooLow: tooLow && `Needs character level ${rank.level}` };
 	}
 
-	const materialText = (materials, share) => materials.map(m => `${amount(Math.ceil(m.count * share - 1e-6))} ${m.name}`);
+	const needed = (material, share) => Math.ceil(material.count * share - 1e-6);
+
+	// Null while the addon hasn't counted or the guide names no item id.
+	function owned(material, materials) {
+		if (!materials || !materials.known || !known(material.id)) return null;
+		return materials.known.find(i => i.id === material.id) || { bags: 0, bank: 0 };
+	}
+
+	function materialRow(material, share, materials) {
+		const need = needed(material, share);
+		const row = element("material", `${amount(need)} ${material.name}`);
+		const have = owned(material, materials);
+		if (!have) return row;
+		const short = need - have.bags - have.bank;
+		const places = [have.bags && `${amount(have.bags)} in bags`, have.bank && `${amount(have.bank)} in bank`].filter(Boolean);
+		if (short > 0) places.push(places.length ? `${amount(short)} short` : "None yet");
+		row.append(element(`material-have${short > 0 ? "" : " enough"}`, places.join(", ")));
+		return row;
+	}
+
+	function materialText(material, materials) {
+		const have = owned(material, materials);
+		const total = have ? have.bags + have.bank : 0;
+		return `${amount(material.count)} ${material.name}${total ? ` (have ${amount(total)}${have.bank ? `, ${have.bank === total ? "all" : amount(have.bank)} in bank` : ""})` : ""}`;
+	}
+
+	// Null when the addon couldn't tell or the guide names no recipe id.
+	const hasRecipe = (step, recipes) => recipes && recipes.known && known(step.recipe) ? recipes.known.includes(step.recipe) : null;
+
+	function learnText(step, recipes, most) {
+		const side = recipes && recipes.side;
+		const all = step.learnFrom || [];
+		// Without a side one of each will do.
+		const mine = side ? all.filter(p => !p.side || p.side === side) : all.filter((p, i) => all.findIndex(q => q.side === p.side) === i);
+		const places = mine.slice(0, most)
+			.map(p => { const where = [p.zone, !side && p.side].filter(Boolean).join(", "); return where ? `${p.name} (${where})` : p.name; });
+		const from = places.length > 1 ? `${places.slice(0, -1).join(", ")} or ${places.at(-1)}` : places[0];
+		if (step.source === "Trainer") return `Learn it from ${from || "a trainer"}`;
+		return from ? `${step.source}, sold by ${from}` : step.source;
+	}
 	const stepRange = s => `Skill ${s.from}–${s.to}`;
 
 	function professionButton(p, level) {
@@ -300,7 +339,7 @@
 		return button;
 	}
 
-	function professionNow(guide, p, level) {
+	function professionNow(guide, p, level, materials, recipes) {
 		const parts = [element("label", `${p.name} ${p.skill}`)];
 		const step = guide && (guide.steps || []).find(s => s.from <= p.skill && p.skill < s.to);
 		if (!guide) return [...parts, element("step-note", "There is no guide for this one in professions.json")];
@@ -312,22 +351,26 @@
 		else parts.push(element("", `Until ${step.to}`));
 		if (step.materials && step.materials.length) {
 			const list = element(`step-materials${step.materials.length < 3 ? " single" : ""}`, "");
-			list.append(...materialText(step.materials, crafts ? crafts / step.crafts : 1).map(text => element("", text)));
+			list.append(...step.materials.map(m => materialRow(m, crafts ? crafts / step.crafts : 1, materials)));
 			parts.push(list);
 		}
 		if (step.where) parts.push(element("step-source", `Where: ${step.where}`));
-		if (step.source) parts.push(element("step-source", step.source === "Trainer" ? "Learn it from a trainer" : step.source));
+		const has = hasRecipe(step, recipes);
+		if (step.source && !has) {
+			if (has === false) parts.push(element("step-missing", "You don't have this recipe yet"));
+			parts.push(element("step-source", learnText(step, recipes, 3)));
+		}
 		if (step.note) parts.push(element("step-note", step.note));
 		const rank = nextRank(guide, p, level);
 		if (rank) parts.push(element(`rank${rank.attention ? " attention" : ""}`, [rank.text, rank.tooLow || rank.how].filter(Boolean).join(". ")));
 		return parts;
 	}
 
-	function showProfessions(professions, level) {
+	function showProfessions(professions, level, materials, recipes) {
 		if ($("hud").dataset.tab !== "professions") return; // sizes can only be measured while it is on screen
 		const list = (professions && professions.known) || [];
 		if (list.length && !list.some(p => p.id === professionId)) professionId = list[0].id;
-		const key = JSON.stringify([professions, level, professionId, innerWidth, innerHeight]);
+		const key = JSON.stringify([professions, materials, recipes, level, professionId, innerWidth, innerHeight]);
 		if (key === professionShown) return;
 		professionShown = key;
 		for (const id of ["professionList", "professionNow", "professionNext"]) $(id).hidden = !list.length;
@@ -338,11 +381,15 @@
 		const p = list.find(x => x.id === professionId);
 		const guide = professionGuides[p.id];
 		$("professionList").replaceChildren(...list.map(x => professionButton(x, level)));
-		$("professionNow").replaceChildren(...professionNow(guide, p, level));
+		const now = $("professionNow");
+		now.replaceChildren(...professionNow(guide, p, level, materials, recipes));
+		now.classList.remove("tight", "tighter");
+		for (const size of ["tight", "tighter"]) if (now.scrollHeight > now.clientHeight) now.classList.add(size);
 		const later = ((guide && guide.steps) || []).filter(s => s.from > p.skill);
 		$("professionNext").hidden = !guide;
 		fillList("professionSteps", later.length ? later.map(s => entry(false, stepRange(s), s.name,
-			["entry-text", s.materials && s.materials.length ? materialText(s.materials, 1).join(", ") : s.where])) : [entry(false, "", "Nothing after this")]);
+			["entry-text", s.materials && s.materials.length ? s.materials.map(m => materialText(m, materials)).join(", ") : s.where],
+			["entry-learn", hasRecipe(s, recipes) === false ? learnText(s, recipes, 1) : ""])) : [entry(false, "", "Nothing after this")]);
 	}
 
 	function render() {
@@ -354,7 +401,7 @@
 			showVitals(last.vitals, last.advice);
 			showQuests(last.quests);
 			showGuide(last.character);
-			showProfessions(last.professions, last.character.level);
+			showProfessions(last.professions, last.character.level, last.materials, last.recipes);
 		}
 		if (last.status === "stale") $("banner").textContent = `Not live. Last update ${ago(last.ageSeconds)}`;
 	}

@@ -31,12 +31,12 @@ if arg[1] == "export" then
 	game.fire("TRAINER_SHOW")
 	export("trainer")
 	EdgeHUDCharDB.trainer = nil
-	game.secret = { name = true, class = true, xp = true, zone = true, rested = true, money = true, durability = true, bags = true, talents = true, quests = true, professions = true }
+	game.secret = { name = true, class = true, xp = true, zone = true, rested = true, money = true, durability = true, bags = true, talents = true, quests = true, professions = true, items = true, recipes = true }
 	export("hidden")
 	game.secret = {}
 	game.player.zone, game.player.subzone = ("é"):rep(40), ("é"):rep(40)
 	game.player.name, game.player.realm, game.player.rested = ("é"):rep(24), ("é"):rep(24), nil
-	game.professions = {}
+	game.professions, game.items, game.recipes, game.side = {}, {}, {}, "Neutral"
 	game.log = { { 90, ("é"):rep(30), 60, {} } }
 	for i = 1, 6 do game.log[1][4][i] = { i .. ("é"):rep(60), i, 300 } end
 	export("long")
@@ -173,6 +173,13 @@ check("professions show skill and maximum", status():find("Skinning: 110 of 150\
 game.secret = { professions = true }
 check("secret professions are unavailable", status():find("professions: unavailable", 1, true) ~= nil and pcall(game.run, 3))
 game.secret = {}
+check("only materials you have are counted", status():find("materials: 3 kinds", 1, true) ~= nil)
+check("only recipes you know are counted", status():find("recipes: 2 known, side: Horde", 1, true) ~= nil)
+game.secret = { recipes = true }
+check("secret recipes are unavailable", status():find("recipes: unavailable known, side: unavailable", 1, true) ~= nil and pcall(game.run, 3))
+game.secret = { items = true }
+check("secret item counts are unavailable", status():find("materials: unavailable", 1, true) ~= nil and pcall(game.run, 3))
+game.secret = {}
 GetProfessions, game.keep = nil, GetProfessions
 check("a client without professions is fine", status():find("professions: unavailable", 1, true) ~= nil and pcall(game.run, 3))
 GetProfessions = game.keep
@@ -186,6 +193,11 @@ check("on brings it back", game.EdgeHUDStrip.shown and EdgeHUDDB.enabled and pai
 local started = os.clock()
 for i = 1, 2000 do ns.Strip.Paint(ns.Protocol.EncodeCharacter(ns.ReadState()), 1, 1, 0, i % 256) end
 write(("      one paint takes %.3f ms here, without the game's own drawing\n"):format((os.clock() - started) / 2))
+started = os.clock()
+for _ = 1, 2000 do ns.ReadQuests() end
+started = os.clock()
+for _ = 1, 2000 do ns.ReadMaterials() ns.ReadRecipes() end
+write(("      reading the materials and recipes takes %.3f ms here\n"):format((os.clock() - started) / 2))
 started = os.clock()
 for _ = 1, 2000 do ns.ReadQuests() end
 write(("      one read of %d quests takes %.3f ms here\n"):format(#ns.ReadQuests(), (os.clock() - started) / 2))

@@ -14,8 +14,9 @@ local REFRESH_PER_BEAT = 2
 local EVENTS = {
 	PLAYER_ENTERING_WORLD = "all", PLAYER_XP_UPDATE = "character", PLAYER_LEVEL_UP = "all", UPDATE_EXHAUSTION = "character",
 	PLAYER_UPDATE_RESTING = "character", ZONE_CHANGED = "character", ZONE_CHANGED_INDOORS = "character", ZONE_CHANGED_NEW_AREA = "character",
-	PLAYER_MONEY = "status", BAG_UPDATE_DELAYED = "status", UPDATE_INVENTORY_DURABILITY = "status", PLAYER_EQUIPMENT_CHANGED = "status",
+	PLAYER_MONEY = "status", BAG_UPDATE_DELAYED = "bags", UPDATE_INVENTORY_DURABILITY = "status", PLAYER_EQUIPMENT_CHANGED = "status",
 	SKILL_LINES_CHANGED = "status", TRAIT_CONFIG_UPDATED = "status", TRAIT_TREE_CURRENCY_INFO_UPDATED = "status",
+	NEW_RECIPE_LEARNED = "crafting", LEARNED_SPELL_IN_SKILL_LINE = "crafting",
 	QUEST_LOG_UPDATE = "quests", QUEST_ACCEPTED = "quests", QUEST_REMOVED = "quests", QUEST_TURNED_IN = "quests",
 	TRAINER_SHOW = "trainer", TRAINER_UPDATE = "trainer", TRAINER_SERVICE_INFO_NAME_UPDATE = "trainer", TRAINER_CLOSED = "trainer",
 }
@@ -76,6 +77,8 @@ local function readQuests()
 		put(key, P.QUEST, P.EncodeQuest(quest))
 		order[#order + 1] = key
 	end
+	order[#order + 1] = "materials"
+	order[#order + 1] = "recipes"
 	for id, key in pairs(questKeys) do
 		if not kept[key] then questKeys[id], messages[key] = nil, nil end
 	end
@@ -87,7 +90,7 @@ local function read()
 	if stale.character then
 		stale.character = nil
 		local state = ns.ReadState()
-		if state.name ~= name then stale.status, stale.quests = true, true end
+		if state.name ~= name then stale.status, stale.quests, stale.crafting = true, true, true end
 		name, level = state.name, state.level
 		put("character", P.CHARACTER, P.EncodeCharacter(state))
 	end
@@ -97,6 +100,12 @@ local function read()
 		local ok, spells = pcall(ns.TrainerSpells, level)
 		if ok and spells then put("trainer", P.TRAINER, P.EncodeTrainer(name, spells)) else messages.trainer = nil end
 		put("professions", P.PROFESSIONS, P.EncodeProfessions(name, professions()))
+	end
+	if stale.crafting then
+		stale.crafting = nil
+		local ok, found = pcall(ns.ReadMaterials)
+		put("materials", P.MATERIALS, P.EncodeMaterials(name, ok and found or nil))
+		put("recipes", P.RECIPES, P.EncodeRecipes(name, ns.ReadSide(), ns.ReadRecipes()))
 	end
 	-- The biggest read, and its event can come many times in a row.
 	if stale.quests and now - lastQuestRead >= QUEST_INTERVAL then
@@ -159,7 +168,7 @@ end
 local function beat()
 	-- Reads again as well, in case a change came without an event.
 	stale.character, stale.status = true, true
-	if GetTime() - lastQuestRead >= QUEST_RECHECK then stale.quests = true end
+	if GetTime() - lastQuestRead >= QUEST_RECHECK then stale.quests, stale.crafting = true, true end
 	if messages.character then messages.character.waiting = true end
 	-- Repeats a little of the rest each time, for a companion that started later or missed a frame.
 	for _ = 1, math.min(REFRESH_PER_BEAT, #order - 1) do
@@ -176,8 +185,8 @@ local function start()
 	Strip.SetShown(true)
 	-- Registering an event the client doesn't know is an error; the heartbeat covers for a missing one.
 	for event in pairs(EVENTS) do pcall(events.RegisterEvent, events, event) end
-	stale.character, stale.status, stale.quests = true, true, true
-	order = { "character", "status", "trainer", "professions", "quest list" }
+	stale.character, stale.status, stale.quests, stale.crafting = true, true, true, true
+	order = { "character", "status", "trainer", "professions", "quest list", "materials", "recipes" }
 	heartbeat = C_Timer.NewTicker(HEARTBEAT, beat)
 	schedule()
 end
@@ -199,7 +208,8 @@ events:SetScript("OnEvent", function(_, event)
 		if not (ok and changed) then return end
 		part = "status"
 	end
-	if part == "all" then stale.character, stale.status, stale.quests = true, true, true
+	if part == "all" then stale.character, stale.status, stale.quests, stale.crafting = true, true, true, true
+	elseif part == "bags" then stale.status, stale.crafting = true, true
 	elseif part then stale[part] = true end
 	if part then return schedule() end
 	if type(EdgeHUDDB) ~= "table" then EdgeHUDDB = {} end
@@ -238,6 +248,10 @@ local commands = {
 		list(status(), STATUS_FIELDS)
 		local found = quests()
 		print("   quests: " .. (found and #found or "unavailable"))
+		local ok, materials = pcall(ns.ReadMaterials)
+		print("   materials: " .. (ok and materials and #materials .. " kinds" or "unavailable"))
+		local recipes = ns.ReadRecipes()
+		print(("   recipes: %s known, side: %s"):format(recipes and #recipes or "unavailable", ns.ReadSide() or "unavailable"))
 		local learned = professions()
 		if not learned then print("   professions: unavailable") end
 		for _, p in ipairs(learned or {}) do print(("   %s: %d of %d"):format(p.name, p.skill, p.maximum)) end

@@ -109,6 +109,32 @@ public class DetailTests
     }
 
     [Fact]
+    public void Materials_belong_to_one_character()
+    {
+        OwnedItem[] items = [new(4_000_000_000, 1, 65535), new(2589, 300, 0)];
+        Send(ProtocolTests.Sample);
+        Send(Protocol.MaterialsMessage, Protocol.EncodeMaterials(new("Someone", items)));
+        Assert.Null(_engine.View().Materials);
+        Send(Protocol.MaterialsMessage, Protocol.EncodeMaterials(new("Thörnwick", items)));
+        Assert.Equal(items, _engine.View().Materials!.Known!);
+        Send(ProtocolTests.Sample with { Name = "Alt" });
+        Assert.Null(_engine.View().Materials);
+    }
+
+    [Fact]
+    public void Recipes_belong_to_one_character()
+    {
+        Send(ProtocolTests.Sample);
+        Send(Protocol.RecipesMessage, Protocol.EncodeRecipes(new("Someone", "Horde", [2331])));
+        Assert.Null(_engine.View().Recipes);
+        Send(Protocol.RecipesMessage, Protocol.EncodeRecipes(new("Thörnwick", "Alliance", [2331, 4_000_000_000])));
+        Assert.Equal("Alliance", _engine.View().Recipes!.Side);
+        Assert.Equal([2331, 4_000_000_000], _engine.View().Recipes!.Known!);
+        Send(ProtocolTests.Sample with { Name = "Alt" });
+        Assert.Null(_engine.View().Recipes);
+    }
+
+    [Fact]
     public void Professions_belong_to_one_character()
     {
         var mining = new Profession(186, "Mining", 300, 300);
@@ -188,6 +214,8 @@ public class DetailTests
             Protocol.DecodeQuestList(bytes);
             Protocol.DecodeTrainer(bytes);
             Protocol.DecodeProfessions(bytes);
+            Protocol.DecodeMaterials(bytes);
+            Protocol.DecodeRecipes(bytes);
         }
     }
 }

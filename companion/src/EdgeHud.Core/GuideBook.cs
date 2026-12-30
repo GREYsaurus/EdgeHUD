@@ -11,13 +11,17 @@ public sealed record GuideNote(string Topic, string Text);
 
 public sealed record ClassGuide(IReadOnlyList<GuideTalent>? Talents, IReadOnlyList<GuideTraining>? Training, IReadOnlyList<GuideNote>? Notes);
 
-public sealed record GuideMaterial(string Name, int Count);
+public sealed record GuideMaterial(string Name, int Count, long? Id = null);
 
 /// <summary>What raises a profession between two skill levels.</summary>
 /// <param name="Crafts">How many it takes on average for the whole step. Null for gathering.</param>
 /// <param name="Materials">For all of those crafts together.</param>
 /// <param name="Source">Where the recipe comes from.</param>
-public sealed record ProfessionStep(int From, int To, string Name, int? Crafts, IReadOnlyList<GuideMaterial>? Materials, string? Source, string? Where, string? Note);
+public sealed record ProfessionStep(int From, int To, string Name, int? Crafts, IReadOnlyList<GuideMaterial>? Materials, string? Source, string? Where, string? Note,
+    long? Recipe = null, IReadOnlyList<GuidePlace>? LearnFrom = null);
+
+/// <param name="Side">Alliance or Horde, or null when both can go there.</param>
+public sealed record GuidePlace(string Name, string? Zone, string? Side);
 
 /// <param name="Cap">The skill at which the rank before it stops.</param>
 /// <param name="Skill">The skill it needs, when known. The same goes for the character's <paramref name="Level"/>.</param>

@@ -151,7 +151,20 @@ button:focus-visible { outline: calc(5 * var(--u)) solid var(--rested-text); out
 .step-name.long { font-size: calc(42 * var(--u)); }
 .step-materials { display: grid; grid-template-columns: 1fr 1fr; gap: 0 calc(28 * var(--u)); align-self: stretch; margin: calc(8 * var(--u)) 0; padding: calc(8 * var(--u)) 0; border-block: calc(2 * var(--u)) solid var(--line); }
 .step-materials.single { grid-template-columns: 1fr; }
+.material { min-width: 0; line-height: 1.15; padding: calc(4 * var(--u)) 0; }
+.material-have { color: var(--quiet); font-size: calc(30 * var(--u)); }
+.material-have.enough { color: var(--good); }
+.step-missing { color: var(--warn); font-weight: 600; }
+.entry-learn { color: var(--text); font-size: calc(30 * var(--u)); }
 .step-source, .step-note { color: var(--quiet); font-size: calc(34 * var(--u)); }
+.tight { line-height: 1.15; }
+.tight .step-name { font-size: calc(42 * var(--u)); margin: 0; }
+.tight .step-materials { margin: calc(4 * var(--u)) 0; padding: calc(4 * var(--u)) 0; }
+.tight .material { padding: calc(2 * var(--u)) 0; font-size: calc(34 * var(--u)); }
+.tight .step-missing, .tight .rank { font-size: calc(34 * var(--u)); }
+.tight .step-source, .tight .step-note { font-size: calc(30 * var(--u)); }
+.tighter .material, .tighter .step-missing, .tighter .rank { font-size: calc(30 * var(--u)); }
+.tighter .material-have, .tighter .step-source, .tighter .step-note { font-size: calc(28 * var(--u)); }
 .rank { align-self: stretch; margin-top: auto; padding-top: calc(10 * var(--u)); color: var(--quiet); font-size: calc(34 * var(--u)); }
 .rank.attention { color: var(--warn); font-weight: 600; }
 .profession-list[hidden], .professions .card[hidden] { display: none; }

@@ -23,8 +23,8 @@ public sealed record QuestLogView(int Total, IReadOnlyList<QuestSnapshot>? Known
 
 /// <param name="Vitals">Null until the addon has sent it, like <paramref name="Quests"/>.</param>
 /// <param name="Trainer">The spells the class trainer can teach now. Null while unknown.</param>
-/// <param name="Professions">Null until the addon has sent them.</param>
-public sealed record HudView(HudStatus Status, double? AgeSeconds, CharacterSnapshot? Character, XpRates? Rates, StatusSnapshot? Vitals, QuestLogView? Quests, IReadOnlyList<TrainerSpell>? Trainer, ProfessionsSnapshot? Professions);
+/// <param name="Professions">Null until the addon has sent them, like <paramref name="Materials"/> and <paramref name="Recipes"/>.</param>
+public sealed record HudView(HudStatus Status, double? AgeSeconds, CharacterSnapshot? Character, XpRates? Rates, StatusSnapshot? Vitals, QuestLogView? Quests, IReadOnlyList<TrainerSpell>? Trainer, ProfessionsSnapshot? Professions, MaterialsSnapshot? Materials, RecipesSnapshot? Recipes);
 
 public sealed record DecodeStats(long Captures, long Accepted, long Repeats, IReadOnlyDictionary<Reject, long> Rejected, byte? Sequence, Reject LastResult);
 
@@ -49,6 +49,8 @@ public sealed class HudEngine(TimeProvider clock)
     private QuestListSnapshot? _questList;
     private TrainerSnapshot? _trainer;
     private ProfessionsSnapshot? _professions;
+    private MaterialsSnapshot? _materials;
+    private RecipesSnapshot? _recipes;
     private readonly Dictionary<uint, QuestSnapshot> _quests = [];
 
     public void SetGameRunning(bool running)
@@ -135,6 +137,14 @@ public sealed class HudEngine(TimeProvider clock)
                 if (Protocol.DecodeProfessions(message) is not { } professions) return false;
                 if (IsCurrent(professions.Owner)) _professions = professions;
                 return true;
+            case Protocol.MaterialsMessage:
+                if (Protocol.DecodeMaterials(message) is not { } materials) return false;
+                if (IsCurrent(materials.Owner)) _materials = materials;
+                return true;
+            case Protocol.RecipesMessage:
+                if (Protocol.DecodeRecipes(message) is not { } recipes) return false;
+                if (IsCurrent(recipes.Owner)) _recipes = recipes;
+                return true;
             default:
                 return true; // from a newer addon
         }
@@ -152,6 +162,8 @@ public sealed class HudEngine(TimeProvider clock)
         _questList = null;
         _trainer = null;
         _professions = null;
+        _materials = null;
+        _recipes = null;
         _quests.Clear();
     }
 
@@ -169,10 +181,10 @@ public sealed class HudEngine(TimeProvider clock)
     {
         lock (_lock)
         {
-            if (!_gameRunning) return new HudView(HudStatus.NotRunning, null, null, null, null, null, null, null);
-            if (_character is null) return new HudView(HudStatus.Waiting, null, null, null, null, null, null, null);
+            if (!_gameRunning) return new HudView(HudStatus.NotRunning, null, null, null, null, null, null, null, null, null);
+            if (_character is null) return new HudView(HudStatus.Waiting, null, null, null, null, null, null, null, null, null);
             var age = clock.GetUtcNow() - _lastFresh;
-            return new HudView(age > StaleAfter ? HudStatus.Stale : HudStatus.Live, age.TotalSeconds, _character, _tracker?.Rates(), _vitals, Quests(), _trainer?.Spells, _professions);
+            return new HudView(age > StaleAfter ? HudStatus.Stale : HudStatus.Live, age.TotalSeconds, _character, _tracker?.Rates(), _vitals, Quests(), _trainer?.Spells, _professions, _materials, _recipes);
         }
     }
 

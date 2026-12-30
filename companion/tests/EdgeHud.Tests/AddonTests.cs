@@ -53,6 +53,8 @@ public class AddonTests
         var lists = new Dictionary<string, QuestListSnapshot>();
         var trainers = new Dictionary<string, TrainerSnapshot>();
         var professions = new Dictionary<string, ProfessionsSnapshot>();
+        var materials = new Dictionary<string, MaterialsSnapshot>();
+        var recipes = new Dictionary<string, RecipesSnapshot>();
         var quests = new Dictionary<uint, QuestSnapshot>();
         var assembler = new MessageAssembler();
         foreach (var line in result.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
@@ -79,6 +81,8 @@ public class AddonTests
                 case Protocol.QuestListMessage: lists[name] = Protocol.DecodeQuestList(payload)!; break;
                 case Protocol.TrainerMessage: trainers[name] = Protocol.DecodeTrainer(payload)!; break;
                 case Protocol.ProfessionsMessage: professions[name] = Protocol.DecodeProfessions(payload)!; break;
+                case Protocol.MaterialsMessage: materials[name] = Protocol.DecodeMaterials(payload)!; break;
+                case Protocol.RecipesMessage: recipes[name] = Protocol.DecodeRecipes(payload)!; break;
                 case Protocol.QuestMessage: var quest = Protocol.DecodeQuest(payload)!; quests[quest.Id] = quest; break;
                 default: Assert.Fail($"Unknown message type {frame.Type}"); break;
             }
@@ -103,6 +107,17 @@ public class AddonTests
         Assert.Equal([new Profession(393, "Skinning", 110, 150), new(356, "Fishing", 1, 75), new(185, "Köche", 75, 75)], professions["sample"].Known!);
         Assert.Null(professions["hidden"].Known);
         Assert.Empty(professions["long"].Known!);
+
+        Assert.Equal("Thörnwick", materials["sample"].Owner);
+        Assert.Equal([new OwnedItem(2318, 40, 20), new(2589, 0, 65535), new(4289, 3, 0)], materials["sample"].Known!);
+        Assert.Null(materials["hidden"].Known);
+        Assert.Empty(materials["long"].Known!);
+
+        Assert.Equal(("Thörnwick", "Horde"), (recipes["sample"].Owner, recipes["sample"].Side));
+        Assert.Equal([2331, 1297122], recipes["sample"].Known!);
+        Assert.Equal((null, null), (recipes["hidden"].Side, recipes["hidden"].Known));
+        Assert.Null(recipes["long"].Side);
+        Assert.Empty(recipes["long"].Known!);
 
         Assert.Equal([56u, 57u, 58u, 59u], lists["sample"].Ids!);
         Assert.Null(lists["hidden"].Ids);

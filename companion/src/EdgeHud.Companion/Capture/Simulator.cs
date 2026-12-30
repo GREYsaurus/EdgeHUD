@@ -38,6 +38,10 @@ public sealed class Simulator(TimeProvider clock) : IStripSource
         [new(393, "Skinning", 141, 150), new(165, "Leatherworking", 96, 150), new(129, "First Aid", 62, 75), new(356, "Fishing", 1, 75), new(185, "Cooking", 75, 75)],
         [new(186, "Mining", 38, 75)],
     ];
+    private static readonly OwnedItem[] Items =
+        [new(2318, 21, 40), new(2320, 14, 0), new(2319, 12, 60), new(2589, 9, 0), new(6289, 0, 4), new(6308, 130, 0)];
+    // Fine Leather Belt and everything after it are still to be learned.
+    private static readonly long[] Recipes = [2881, 2152, 3816, 3756, 7751, 7753, 3275, 3276, 3277, 2963, 2385, 2660, 3320];
     private readonly List<QuestSnapshot>[] _quests = [Log(6), Log(2)];
 
     private int _active;
@@ -143,6 +147,8 @@ public sealed class Simulator(TimeProvider clock) : IStripSource
                     Send(Protocol.TrainerMessage, Protocol.EncodeTrainer(new(c.Name, [.. Spells.Take(ready ?? 0)])));
                 Send(Protocol.ProfessionsMessage, Protocol.EncodeProfessions(hidden ? new ProfessionsSnapshot(null, null) : new ProfessionsSnapshot(c.Name, _professions[_active])));
                 Send(Protocol.QuestListMessage, Protocol.EncodeQuestList(hidden ? new QuestListSnapshot(null, null) : new QuestListSnapshot(c.Name, [.. quests.Select(q => q.Id)])));
+                Send(Protocol.MaterialsMessage, Protocol.EncodeMaterials(hidden ? new MaterialsSnapshot(null, null) : new MaterialsSnapshot(c.Name, Items)));
+                Send(Protocol.RecipesMessage, Protocol.EncodeRecipes(hidden ? new RecipesSnapshot(null, null, null) : new RecipesSnapshot(c.Name, "Horde", Recipes)));
                 if (!hidden) foreach (var quest in quests) Send(Protocol.QuestMessage, Protocol.EncodeQuest(quest));
             }
             _nextPaint = now.AddSeconds(2);

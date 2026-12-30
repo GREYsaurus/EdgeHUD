@@ -24,6 +24,10 @@ Keep the debug view open on another screen: tray icon, **Open debug view**.
 - [ ] Gain a skill point: the number changes within a few seconds and the amounts left go down
 - [ ] Near 75, 150 and 225 the next rank is announced; learning it raises the maximum
 - [ ] A character without professions says so
+- [ ] Each ingredient shows how many you have in the bags and in the bank, also away from the bank
+- [ ] Move some to the bank and back: both numbers follow
+- [ ] A step whose recipe you know doesn't say where to learn it
+- [ ] One you don't know names trainers or vendors of your own side; learn it and that goes away
 
 ## Guide
 - [ ] The Guide tab shows your class, with the talent and training for your level
