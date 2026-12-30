@@ -82,3 +82,21 @@ function ns.TrainerStatus(level)
 	end
 	return 1, ready, nextLevel
 end
+
+-- The spells behind that count, or nil when no trainer has been seen. Sorted, so the same list always looks the same.
+function ns.TrainerSpells(level)
+	local saved = type(EdgeHUDCharDB) == "table" and EdgeHUDCharDB.trainer
+	if type(saved) ~= "table" or not level then return nil end
+	local spells = {}
+	for key, needed in pairs(saved) do
+		if needed <= level then
+			local name, rank = key:match("^(.*)|(.*)$")
+			spells[#spells + 1] = { key = key, name = name, rank = tonumber(rank:match("Rank (%d+)")) or 0, level = needed }
+		end
+	end
+	table.sort(spells, function(a, b)
+		if a.level ~= b.level then return a.level < b.level end
+		return a.key < b.key
+	end)
+	return spells
+end

@@ -170,6 +170,7 @@ public class DetailTests
             Protocol.DecodeStatus(bytes);
             Protocol.DecodeQuest(bytes);
             Protocol.DecodeQuestList(bytes);
+            Protocol.DecodeTrainer(bytes);
         }
     }
 }

@@ -26,6 +26,11 @@ if arg[1] == "export" then
 		end)
 	end
 	export("sample")
+	game.trainer.services = { { "Serpent Sting", "available", 22, "Rank 3" }, { "Aimed Shot", "available", 20, "(Rank 1)" },
+		{ "Scatter Shot", "available", 22, "" }, { "Volley", "unavailable", 40, "Rank 1" } }
+	game.fire("TRAINER_SHOW")
+	export("trainer")
+	EdgeHUDCharDB.trainer = nil
 	game.secret = { name = true, class = true, xp = true, zone = true, rested = true, money = true, durability = true, bags = true, talents = true, quests = true }
 	export("hidden")
 	game.secret = {}
@@ -153,7 +158,7 @@ game.fire("TRAINER_CLOSED")
 game.player.level = 23
 
 local quiet = paintsDuring(4, function() game.fire("PLAYER_XP_UPDATE") end)
-check("events without a change add no paints (" .. quiet .. " in 4 s)", quiet <= 7)
+check("events without a change add no paints (" .. quiet .. " in 4 s)", quiet <= 8)
 
 game.secret = { name = true, realm = true, class = true, level = true, xp = true, xpMax = true, rested = true, zone = true, subzone = true,
 	money = true, durability = true, bags = true, talents = true, titles = true }

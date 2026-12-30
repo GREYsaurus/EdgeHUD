@@ -129,7 +129,18 @@
 	}
 
 	// A null state means the addon hasn't sent it yet, which is not the same as unavailable.
-	function showVitals(v) {
+	function trainerText(s, advice) {
+		if (s.trainerVisited === false) return "Visit once";
+		if (!known(s.trainerReady)) return null;
+		// With a guide only the spells it says to buy count. Their names can arrive a moment later.
+		const ready = !advice || !s.trainerReady ? s.trainerReady : advice.spells ? advice.spells.length : null;
+		if (ready === null) return "–";
+		if (ready) return `${ready} to learn`;
+		const next = advice ? advice.nextLevel : s.trainerNextLevel;
+		return known(next) ? `At level ${next}` : "Up to date";
+	}
+
+	function showVitals(v, advice) {
 		function row(id, text, attention) {
 			set(id, v ? text : "–");
 			$(id).parentElement.classList.toggle("attention", Boolean(v && attention));
@@ -140,8 +151,8 @@
 		row("durability", s.brokenItems > 0 ? `${s.brokenItems} broken` : known(s.lowestDurability) ? `${s.lowestDurability}%` : null,
 			s.brokenItems > 0 || (known(s.lowestDurability) && s.lowestDurability <= 25));
 		row("talents", known(s.talentPoints) ? s.talentPoints ? `${s.talentPoints} to spend` : "All spent" : null, s.talentPoints > 0);
-		row("trainer", s.trainerVisited === false ? "Visit once" : !known(s.trainerReady) ? null
-			: s.trainerReady ? `${s.trainerReady} to learn` : known(s.trainerNextLevel) ? `At level ${s.trainerNextLevel}` : "Up to date", s.trainerReady > 0);
+		const trainer = trainerText(s, advice);
+		row("trainer", trainer, /to learn$/.test(trainer));
 	}
 
 	function element(className, text) {
@@ -261,7 +272,7 @@
 		$("simulated").hidden = !last.simulated;
 		if (last.character) {
 			showCharacter(last.character, last.rates, last.quests && last.quests.readyXp);
-			showVitals(last.vitals);
+			showVitals(last.vitals, last.advice);
 			showQuests(last.quests);
 			showGuide(last.character);
 		}

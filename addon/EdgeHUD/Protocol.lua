@@ -10,7 +10,7 @@ ns.Protocol = P
 
 P.COLUMNS, P.ROWS, P.CELL = 132, 3, 3
 P.MARGIN_LEFT = 24
-P.CHARACTER, P.STATUS, P.QUEST, P.QUEST_LIST = 1, 2, 3, 4
+P.CHARACTER, P.STATUS, P.QUEST, P.QUEST_LIST, P.TRAINER = 1, 2, 3, 4, 5
 
 -- Black, white, red, green, blue, cyan, magenta, yellow. Bit 2 is red, bit 0 is blue.
 P.REFERENCES = { 0, 7, 4, 2, 1, 3, 5, 6 }
@@ -22,7 +22,7 @@ local FRAME_BYTES = floor(DATA_CELLS * 3 / 8)
 local HEADER = 7
 local MAX_PAYLOAD = FRAME_BYTES - HEADER - 2
 local MAX_TEXT, MAX_OBJECTIVE = 48, 80
-P.MAX_QUESTS = 60
+P.MAX_QUESTS, P.MAX_SPELLS = 60, 80
 
 local crcTable = {}
 for i = 0, 255 do
@@ -97,6 +97,17 @@ function P.EncodeQuest(q)
 	for _, o in ipairs(q.objectives) do
 		local value = u16bytes(o.done) .. u16bytes(o.needed) .. char(o.finished and 1 or 0) .. cut(o.text, MAX_OBJECTIVE)
 		parts[#parts + 1] = char(5, #value) .. value
+	end
+	return table.concat(parts)
+end
+
+-- The spells the trainer can teach right now. Rank 0 means the trainer didn't name one.
+function P.EncodeTrainer(name, spells)
+	local parts = { text(1, name) }
+	for i = 1, min(#spells, P.MAX_SPELLS) do
+		local spell = spells[i]
+		local value = char(whole(spell.level, 255), whole(spell.rank, 255)) .. cut(spell.name, MAX_TEXT)
+		parts[#parts + 1] = char(2, #value) .. value
 	end
 	return table.concat(parts)
 end

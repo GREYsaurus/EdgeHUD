@@ -17,6 +17,9 @@ public sealed class Simulator(TimeProvider clock) : IStripSource
     private static readonly (string Zone, string Subzone)[] Places =
         [("Duskwood", "Raven Hill"), ("Duskwood", ""), ("Stranglethorn Vale", "Nesingwary's Expedition"), ("Wetlands", "Menethil Harbor")];
 
+    private static readonly TrainerSpell[] Spells =
+        [new("Hunter's Mark", 2, 22), new("Serpent Sting", 3, 18), new("Aimed Shot", null, 20), new("Disengage", null, 20)];
+
     private readonly Lock _lock = new();
     private readonly Random _random = new();
     private readonly CharacterSnapshot[] _characters =
@@ -127,6 +130,8 @@ public sealed class Simulator(TimeProvider clock) : IStripSource
             {
                 var quests = _quests[_active];
                 Send(Protocol.StatusMessage, Protocol.EncodeStatus(hidden ? new StatusSnapshot() : _status[_active]));
+                if (!hidden && _status[_active] is { TrainerVisited: true, TrainerReady: var ready })
+                    Send(Protocol.TrainerMessage, Protocol.EncodeTrainer(new(c.Name, [.. Spells.Take(ready ?? 0)])));
                 Send(Protocol.QuestListMessage, Protocol.EncodeQuestList(hidden ? new QuestListSnapshot(null, null) : new QuestListSnapshot(c.Name, [.. quests.Select(q => q.Id)])));
                 if (!hidden) foreach (var quest in quests) Send(Protocol.QuestMessage, Protocol.EncodeQuest(quest));
             }

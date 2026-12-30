@@ -27,12 +27,12 @@ local sequence, messageId = math.random(0, 255), math.random(0, 255)
 local lastPaint, lastQuestRead = 0, -math.huge
 local stats = { paints = 0, changes = 0, slowest = 0, slowestRead = 0 }
 
--- One message per thing: the character, the status, the list of quests, and each quest. A change only
+-- One message per thing: the character, the status, the trainer's spells, the list of quests, and each quest. A change only
 -- resends what changed. `order` is also the order of importance.
 local messages, order = {}, {}
 local stale = {} -- parts to read again before the next paint
 local questKeys, name, level = {}, nil, nil
-local current -- the quest message whose pages are being shown
+local current -- the message whose pages are being shown, unless it is one of the first two
 local rotation = 1
 
 local function say(message, ...) print("|cffa24be0EdgeHUD:|r " .. message:format(...)) end
@@ -64,7 +64,7 @@ local function readQuests()
 	local found = quests()
 	put("quest list", P.QUEST_LIST, P.EncodeQuestList(name, found))
 	local kept = {}
-	order = { "character", "status", "quest list" }
+	order = { "character", "status", "trainer", "quest list" }
 	for _, quest in ipairs(found or {}) do
 		local key = questKeys[quest.id] or "quest " .. quest.id
 		questKeys[quest.id], kept[key] = key, true
@@ -89,6 +89,8 @@ local function read()
 	if stale.status then
 		stale.status = nil
 		put("status", P.STATUS, P.EncodeStatus(status()))
+		local ok, spells = pcall(ns.TrainerSpells, level)
+		if ok and spells then put("trainer", P.TRAINER, P.EncodeTrainer(name, spells)) else messages.trainer = nil end
 	end
 	-- The biggest read, and its event can come many times in a row.
 	if stale.quests and now - lastQuestRead >= QUEST_INTERVAL then
@@ -126,7 +128,7 @@ local function paint(message)
 	Strip.Paint(message.payload, message.type, message.id, message.page, sequence)
 	message.page = message.page + 1
 	if message.page >= P.PageCount(message.payload) then message.waiting, message.page = false, 0 end
-	if message.key then current = message end -- only quest messages have one
+	if message.key then current = message end -- the first two have none
 	lastPaint = GetTime()
 	stats.paints = stats.paints + 1
 	stats.slowest = math.max(stats.slowest, debugprofilestop() - started)
@@ -169,7 +171,7 @@ local function start()
 	-- Registering an event the client doesn't know is an error; the heartbeat covers for a missing one.
 	for event in pairs(EVENTS) do pcall(events.RegisterEvent, events, event) end
 	stale.character, stale.status, stale.quests = true, true, true
-	order = { "character", "status", "quest list" }
+	order = { "character", "status", "trainer", "quest list" }
 	heartbeat = C_Timer.NewTicker(HEARTBEAT, beat)
 	schedule()
 end

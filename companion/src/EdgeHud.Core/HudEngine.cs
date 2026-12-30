@@ -22,7 +22,8 @@ public sealed record QuestLogView(int Total, IReadOnlyList<QuestSnapshot>? Known
 }
 
 /// <param name="Vitals">Null until the addon has sent it, like <paramref name="Quests"/>.</param>
-public sealed record HudView(HudStatus Status, double? AgeSeconds, CharacterSnapshot? Character, XpRates? Rates, StatusSnapshot? Vitals, QuestLogView? Quests);
+/// <param name="Trainer">The spells the class trainer can teach now. Null while unknown.</param>
+public sealed record HudView(HudStatus Status, double? AgeSeconds, CharacterSnapshot? Character, XpRates? Rates, StatusSnapshot? Vitals, QuestLogView? Quests, IReadOnlyList<TrainerSpell>? Trainer);
 
 public sealed record DecodeStats(long Captures, long Accepted, long Repeats, IReadOnlyDictionary<Reject, long> Rejected, byte? Sequence, Reject LastResult);
 
@@ -45,6 +46,7 @@ public sealed class HudEngine(TimeProvider clock)
     private XpTracker? _tracker;
     private StatusSnapshot? _vitals;
     private QuestListSnapshot? _questList;
+    private TrainerSnapshot? _trainer;
     private readonly Dictionary<uint, QuestSnapshot> _quests = [];
 
     public void SetGameRunning(bool running)
@@ -123,6 +125,10 @@ public sealed class HudEngine(TimeProvider clock)
                 _questList = list;
                 foreach (var gone in _quests.Keys.Except(list.Ids ?? []).ToList()) _quests.Remove(gone);
                 return true;
+            case Protocol.TrainerMessage:
+                if (Protocol.DecodeTrainer(message) is not { } trainer) return false;
+                if (IsCurrent(trainer.Owner)) _trainer = trainer;
+                return true;
             default:
                 return true; // from a newer addon
         }
@@ -138,6 +144,7 @@ public sealed class HudEngine(TimeProvider clock)
     {
         _vitals = null;
         _questList = null;
+        _trainer = null;
         _quests.Clear();
     }
 
@@ -155,10 +162,10 @@ public sealed class HudEngine(TimeProvider clock)
     {
         lock (_lock)
         {
-            if (!_gameRunning) return new HudView(HudStatus.NotRunning, null, null, null, null, null);
-            if (_character is null) return new HudView(HudStatus.Waiting, null, null, null, null, null);
+            if (!_gameRunning) return new HudView(HudStatus.NotRunning, null, null, null, null, null, null);
+            if (_character is null) return new HudView(HudStatus.Waiting, null, null, null, null, null, null);
             var age = clock.GetUtcNow() - _lastFresh;
-            return new HudView(age > StaleAfter ? HudStatus.Stale : HudStatus.Live, age.TotalSeconds, _character, _tracker?.Rates(), _vitals, Quests());
+            return new HudView(age > StaleAfter ? HudStatus.Stale : HudStatus.Live, age.TotalSeconds, _character, _tracker?.Rates(), _vitals, Quests(), _trainer?.Spells);
         }
     }
 

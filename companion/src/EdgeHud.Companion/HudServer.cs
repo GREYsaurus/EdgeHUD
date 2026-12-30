@@ -84,9 +84,11 @@ public static class HudServer
         app.MapGet("/api/debug", () =>
         {
             var debug = loop.Debug;
+            var view = engine.View();
             return Results.Json(new
             {
-                view = engine.View(),
+                view,
+                advice = Advice(view, guides),
                 stats = engine.Stats(),
                 capture = new { debug.Detail, debug.CapturesPerSecond, debug.CaptureMilliseconds },
                 image = debug.Image is { } i ? new { i.Width, i.Height, i.Bgra } : null,
@@ -104,6 +106,9 @@ public static class HudServer
         });
         return app;
     }
+
+    private static TrainerAdvice? Advice(HudView view, GuideBook guides) =>
+        TrainerAdvice.For(guides.For(view.Character?.Class), view.Character?.Level, view.Trainer);
 
     /// <summary>
     /// Any website can try to reach a local port. The Host check stops DNS rebinding and the Origin
@@ -146,7 +151,7 @@ public static class HudServer
                 }
                 // The age only matters once data is stale; leaving it out keeps unchanged messages identical.
                 if (view.Status != HudStatus.Stale) view = view with { AgeSeconds = null };
-                var message = JsonSerializer.SerializeToUtf8Bytes(new { simulated, view.Status, view.AgeSeconds, view.Character, view.Rates, view.Vitals, view.Quests }, Json);
+                var message = JsonSerializer.SerializeToUtf8Bytes(new { simulated, view.Status, view.AgeSeconds, view.Character, view.Rates, view.Vitals, view.Quests, advice = Advice(view, guides) }, Json);
                 // At least once a second, so the page can tell a quiet moment from a dead connection.
                 if (++ticksSinceSend < 4 && message.AsSpan().SequenceEqual(last)) continue;
                 await socket.SendAsync(message, WebSocketMessageType.Text, true, ended.Token);

@@ -61,7 +61,8 @@ The HUD has four tabs: Overview, Quests, Session and Guide. Tapping them only ch
 - **Quests** ready to turn in come first. "Nothing to count" is a quest without objectives.
 - **Free bag slots** leaves out quivers and other special bags. **Durability** is your most worn item.
 - **Class trainer** needs you to open your trainer's window once, with the Available and Unavailable filters
-  on. The addon remembers that list per character and counts the spells your level has reached since.
+  on. The addon remembers that list per character and counts the spells your level has reached since. With a guide for your class (see Guides), only the spells that
+  guide says to buy count. The debug view shows which ones those are.
 - **Gold gained** is what you have now minus what you had when the session started.
 - **The gold part of the XP bar** is where you would be after turning in every finished quest. It can go past
   100%. Rested XP is drawn after it.

@@ -17,7 +17,7 @@ public static class Protocol
     public const int MaxPages = 32, MaxTextBytes = 48, MaxObjectiveBytes = 80, MaxQuests = 60;
 
     public const byte Version = 1;
-    public const byte CharacterMessage = 1, StatusMessage = 2, QuestMessage = 3, QuestListMessage = 4;
+    public const byte CharacterMessage = 1, StatusMessage = 2, QuestMessage = 3, QuestListMessage = 4, TrainerMessage = 5;
 
     /// <summary>Black, white, red, green, blue, cyan, magenta, yellow. Bit 2 is red, bit 0 is blue.</summary>
     public static ReadOnlySpan<byte> References => [0b000, 0b111, 0b100, 0b010, 0b001, 0b011, 0b101, 0b110];
@@ -253,6 +253,29 @@ public static class Protocol
         return q.Id == 0 ? null : q with { Objectives = objectives };
     }
 
+    public static byte[] EncodeTrainer(TrainerSnapshot trainer)
+    {
+        var w = new FieldWriter();
+        w.Text(1, trainer.Owner);
+        foreach (var s in trainer.Spells) w.Raw(2, [(byte)s.Level, (byte)(s.Rank ?? 0), .. FieldWriter.Cut(s.Name, MaxTextBytes)]);
+        return w.Bytes;
+    }
+
+    /// <summary>Null when the field list itself is malformed.</summary>
+    public static TrainerSnapshot? DecodeTrainer(ReadOnlySpan<byte> payload)
+    {
+        if (ReadFields(payload) is not { } fields) return null;
+        string? owner = null;
+        var spells = new List<TrainerSpell>();
+        foreach (var (id, value) in fields)
+            switch (id)
+            {
+                case 1: owner = Text(value); break;
+                case 2 when value.Length > 2: spells.Add(new TrainerSpell(Text(value[2..]), value[1] == 0 ? null : value[1], value[0])); break;
+            }
+        return new TrainerSnapshot(owner, spells);
+    }
+
     public static byte[] EncodeQuestList(QuestListSnapshot list)
     {
         var w = new FieldWriter();
@@ -326,6 +349,13 @@ public sealed record QuestSnapshot
     public long? Xp { get; init; }
     public IReadOnlyList<QuestObjective> Objectives { get; init; } = [];
 }
+
+/// <param name="Rank">Null when the trainer didn't name one.</param>
+/// <param name="Level">The level it needs.</param>
+public sealed record TrainerSpell(string Name, int? Rank, int Level);
+
+/// <summary>What the class trainer can teach right now.</summary>
+public sealed record TrainerSnapshot(string? Owner, IReadOnlyList<TrainerSpell> Spells);
 
 /// <summary>Which quests are in the log, in order. Null ids mean the log could not be read.</summary>
 public sealed record QuestListSnapshot(string? Owner, IReadOnlyList<uint>? Ids);
