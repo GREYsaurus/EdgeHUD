@@ -17,7 +17,7 @@ if arg[1] == "export" then
 		local seen, pages = nil, 0
 		game.fire("PLAYER_ENTERING_WORLD")
 		-- Long enough for a whole round of refreshes.
-		game.run(12, function()
+		game.run(18, function()
 			local cells = game.cells()
 			if cells ~= seen then
 				seen, pages = cells, pages + 1
@@ -40,6 +40,17 @@ if arg[1] == "export" then
 	game.fire("CHAT_MSG_COMBAT_XP_GAIN", "Sneed's Shredder dies, you gain 210 experience.")
 	game.player.xp, game.money = game.player.xp + 210, game.money + 55
 	export("dungeon")
+	RXPCData = { currentGuideName = "06-10 Durotar" }
+	RXPFrame = { activeSteps = {
+		{ index = 3, sticky = true, active = true, elements = { { text = "Kill |cffff0000Boars|r as you go", textOnly = true } } },
+		{ index = 114, active = true, elements = {
+			{ text = "|Tinterface/worldmap/chatbubble_64grey.blp:20|tTalk to |cRXP_FRIENDLY_Gar'Thok::3139|r", textOnly = true },
+			{ text = "Accept Encroachment", completed = true }, { text = " " }, { tooltipText = "hidden" },
+			{ text = "Kill Razormane  Quilboars\nQuilboar slain: 1/4" } } },
+		{ index = 200, active = true, tip = true, elements = { { text = "A tip" } } },
+	} }
+	export("step")
+	RXPFrame, RXPCData = nil, nil
 	game.dungeon = nil
 	game.player.xp, game.money = game.player.xp - 210, game.money - 55
 	game.secret = { name = true, class = true, xp = true, zone = true, rested = true, money = true, durability = true, bags = true, talents = true, quests = true, professions = true, items = true, recipes = true }
@@ -194,6 +205,24 @@ game.secret = {}
 GetProfessions, game.keep = nil, GetProfessions
 check("a client without professions is fine", status():find("professions: unavailable", 1, true) ~= nil and pcall(game.run, 3))
 GetProfessions = game.keep
+
+check("no step without RestedXP", status():find("RestedXP step: none", 1, true) ~= nil)
+RXPFrame = { activeSteps = {} }
+check("nor without a guide", status():find("RestedXP step: none", 1, true) ~= nil)
+RXPFrame.activeSteps[1] = { index = 5, active = true, elements = { { text = "Grind to level 4" } } }
+game.run(14)
+local before5, stepPaint = ns.Protocol.EncodeStep(game.player.name, ns.ReadGuideStep()), nil
+RXPFrame.activeSteps[1].elements[1].completed = true
+last = game.cells()
+game.run(1.2, function() if game.cells() ~= last then last = game.cells() stepPaint = stepPaint or messageType() == 11 end end)
+check("a finished line shows without any event", stepPaint and before5 ~= ns.Protocol.EncodeStep(game.player.name, ns.ReadGuideStep()))
+for i = 1, 40 do RXPFrame.activeSteps[1].elements[i] = { text = ("long "):rep(100) } end
+check("a huge step stays small enough", ns.Protocol.PageCount(ns.Protocol.EncodeStep("x", ns.ReadGuideStep())) <= 16)
+RXPFrame.activeSteps = { 1, "x", { active = true, elements = 5 } }
+check("a changed RestedXP is no error", status():find("RestedXP step: unavailable", 1, true) ~= nil and pcall(game.run, 3))
+RXPFrame.activeSteps = { { index = 5, active = true, elements = { { text = game.secretValue() } } } }
+check("neither is a secret text", status():find("RestedXP step: none", 1, true) ~= nil and pcall(game.run, 3))
+RXPFrame = nil
 
 local function run(expected, name)
 	game.run(1)

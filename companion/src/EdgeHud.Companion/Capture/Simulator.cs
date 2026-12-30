@@ -9,7 +9,7 @@ namespace EdgeHud.Companion.Capture;
 public sealed class Simulator(TimeProvider clock) : IStripSource
 {
     public static readonly string[] Actions =
-        ["levelUp", "reload", "switchCharacter", "freeze", "cover", "corrupt", "closeGame", "hideValues", "levelCap", "lowSupplies", "manyQuests", "noQuests", "skillUp", "enterDungeon", "pull", "killBoss", "leaveDungeon", "resume"];
+        ["levelUp", "reload", "switchCharacter", "freeze", "cover", "corrupt", "closeGame", "hideValues", "levelCap", "lowSupplies", "manyQuests", "noQuests", "skillUp", "enterDungeon", "pull", "killBoss", "leaveDungeon", "guideStep", "resume"];
 
     private const int LevelCap = 60;
     private const int ImageWidth = Protocol.StripWidth + 40, ImageHeight = Protocol.StripHeight + 16, X = 20, Y = 8;
@@ -48,6 +48,13 @@ public sealed class Simulator(TimeProvider clock) : IStripSource
     private static readonly RunSnapshot[] Dungeons = [new() { Instance = 36, Name = "The Deadmines", Map = 291 }, new() { Instance = 189, Name = "Scarlet Monastery", Map = 303 }];
     private static readonly Kill[][] Bosses =
         [[new(2741, 0), new(2742, 0), new(DungeonRun.NameSum("Sneed's Shredder"), 0), new(2743, 0), new(2745, 0), new(2744, 0), new(2747, 0)], [new(446, 0), new(447, 0)]];
+    private static readonly StepSnapshot[] Steps =
+    [
+        new(null, "11-20 Example", [new(114, null, false, [new("Talk to Sven", false, true), new("Turn in Deliveries to Sven", true, false), new("Accept Worgen in the Woods", false, false), new("Kill Nightbane Shadow Weavers on the way to the cemetery and stay out of the crypt\nNightbane Shadow Weaver slain: 2/6", false, false)]),
+            new(98, null, true, [new("Collect 7 Skeleton Fingers from anything you pass", false, true)])]),
+        new(null, null, []),
+    ];
+    private int _guideStep = 1;
     private int _dungeon = -1;
     private RunSnapshot? _run;
     private readonly List<Kill> _kills = [];
@@ -99,6 +106,7 @@ public sealed class Simulator(TimeProvider clock) : IStripSource
                     Pull(now);
                     _kills.Add(Bosses[_dungeon][_kills.Count] with { After = (int)(now.ToUnixTimeSeconds() - _run.Started!.Value) });
                     break;
+                case "guideStep": _guideStep = 1 - _guideStep; break;
                 case "leaveDungeon": _run = null; break;
                 case "levelCap": c = c with { Level = LevelCap, Xp = 0, XpMax = 0, Rested = 0 }; break;
             }
@@ -167,6 +175,7 @@ public sealed class Simulator(TimeProvider clock) : IStripSource
                 var quests = _quests[_active];
                 Send(Protocol.StatusMessage, Protocol.EncodeStatus(hidden ? new StatusSnapshot() : _status[_active]));
                 Send(Protocol.RunMessage, Protocol.EncodeRun((hidden ? null : _run) is { } run ? run with { Owner = c.Name } : new RunSnapshot { Owner = hidden ? null : c.Name }));
+                Send(Protocol.StepMessage, Protocol.EncodeStep(hidden ? new(null, null, []) : Steps[_guideStep] with { Owner = c.Name }));
                 // Everything with a small number is an encounter.
                 Send(Protocol.KillsMessage, Protocol.EncodeKills(new(hidden ? null : c.Name, _run?.Instance, _run?.Started, [.. _kills.Where(k => k.Id < 10_000)], [.. _kills.Where(k => k.Id >= 10_000)])));
                 if (!hidden && _status[_active] is { TrainerVisited: true, TrainerReady: var ready })

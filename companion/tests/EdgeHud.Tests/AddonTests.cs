@@ -56,6 +56,7 @@ public class AddonTests
         var materials = new Dictionary<string, MaterialsSnapshot>();
         var recipes = new Dictionary<string, RecipesSnapshot>();
         var runs = new Dictionary<string, RunSnapshot>();
+        var steps = new Dictionary<string, StepSnapshot>();
         var kills = new Dictionary<string, KillsSnapshot>();
         var quests = new Dictionary<uint, QuestSnapshot>();
         var assembler = new MessageAssembler();
@@ -86,6 +87,7 @@ public class AddonTests
                 case Protocol.MaterialsMessage: materials[name] = Protocol.DecodeMaterials(payload)!; break;
                 case Protocol.RecipesMessage: recipes[name] = Protocol.DecodeRecipes(payload)!; break;
                 case Protocol.RunMessage: runs[name] = Protocol.DecodeRun(payload)!; break;
+                case Protocol.StepMessage: steps[name] = Protocol.DecodeStep(payload)!; break;
                 case Protocol.KillsMessage: kills[name] = Protocol.DecodeKills(payload)!; break;
                 case Protocol.QuestMessage: var quest = Protocol.DecodeQuest(payload)!; quests[quest.Id] = quest; break;
                 default: Assert.Fail($"Unknown message type {frame.Type}"); break;
@@ -132,6 +134,13 @@ public class AddonTests
         Assert.InRange(kills["dungeon"].Encounters[0].After, 1, 3);
         Assert.Equal(DungeonRun.NameSum("Sneed's Shredder"), Assert.Single(kills["dungeon"].Names).Id);
         Assert.Null(runs["long"].Instance);
+
+        Assert.Empty(steps["sample"].Steps);
+        Assert.Equal(("Thörnwick", "06-10 Durotar", 2), (steps["step"].Owner, steps["step"].Guide, steps["step"].Steps.Count));
+        Assert.Equal((114, false), (steps["step"].Steps[0].Index, steps["step"].Steps[0].Meanwhile));
+        Assert.Equal([new StepLine("Talk to Gar'Thok", false, true), new("Accept Encroachment", true, false), new("Kill Razormane Quilboars\nQuilboar slain: 1/4", false, false)], steps["step"].Steps[0].Lines);
+        Assert.Equal((3, true, new StepLine("Kill Boars as you go", false, true)), (steps["step"].Steps[1].Index, steps["step"].Steps[1].Meanwhile, Assert.Single(steps["step"].Steps[1].Lines)));
+        Assert.Empty(steps["long"].Steps);
 
         Assert.Equal([56u, 57u, 58u, 59u], lists["sample"].Ids!);
         Assert.Null(lists["hidden"].Ids);

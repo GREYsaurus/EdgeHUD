@@ -62,6 +62,8 @@ they are dead, your quests for that dungeon, the time since the first pull, and 
   after 30 minutes away, and ends when the companion closes. Tap Reset session twice on the Session tab to restart it.
 - Gaps of over a minute without XP while the game can't be read don't count as play time.
 - **Quests** ready to turn in come first. "Nothing to count" is a quest without objectives.
+- **RestedXP:** with that addon installed and a guide open in it, the Quests tab also shows its current step, crossed
+  out as you finish it, and what the guide has you do meanwhile. EdgeHUD only looks at it and doesn't need it.
 - **Free bag slots** leaves out quivers and other special bags. **Durability** is your most worn item.
 - **Class trainer** needs you to open your trainer's window once, with the Available and Unavailable filters
   on. The addon remembers that list per character and counts the spells your level has reached since. With a guide for your class (see Guides), only the spells that

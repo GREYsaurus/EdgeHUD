@@ -9,6 +9,7 @@ local HEARTBEAT = 2
 local QUEST_INTERVAL = 0.5
 local QUEST_RECHECK = 10
 local REFRESH_PER_BEAT = 2
+local STEP_CHECK = 0.5
 
 -- Which part of the data each event can change.
 local EVENTS = {
@@ -24,7 +25,7 @@ local EVENTS = {
 }
 
 local events = CreateFrame("Frame")
-local heartbeat
+local heartbeat, stepCheck
 local running, scheduled, debugging = false, false, false
 local sequence, messageId = math.random(0, 255), math.random(0, 255)
 local lastPaint, lastQuestRead = 0, -math.huge
@@ -32,7 +33,7 @@ local stats = { paints = 0, changes = 0, slowest = 0, slowestRead = 0 }
 
 -- One message per thing, and one for each quest. A change only resends what changed. `order` is also the order of importance;
 -- the quests go between the two halves.
-local FIRST, LAST = { "character", "status", "run", "kills", "trainer", "professions", "quest list" }, { "materials", "recipes" }
+local FIRST, LAST = { "character", "status", "run", "kills", "guide step", "trainer", "professions", "quest list" }, { "materials", "recipes" }
 local messages, order = {}, {}
 local stale = {} -- parts to read again before the next paint
 local questKeys, name, level = {}, nil, nil
@@ -74,6 +75,11 @@ local function dungeon()
 	run = ok and run or nil
 	put("run", P.RUN, P.EncodeRun(name, run))
 	put("kills", P.KILLS, P.EncodeKills(name, run))
+end
+
+local function guideStep()
+	local ok, found = pcall(ns.ReadGuideStep)
+	put("guide step", P.STEP, P.EncodeStep(name, ok and found or nil))
 end
 
 local function add(keys) for _, key in ipairs(keys) do order[#order + 1] = key end end
@@ -124,6 +130,7 @@ local function read()
 		put("recipes", P.RECIPES, P.EncodeRecipes(name, ns.ReadSide(), ns.ReadRecipes()))
 	end
 	dungeon()
+	guideStep()
 	-- The biggest read, and its event can come many times in a row.
 	if stale.quests and now - lastQuestRead >= QUEST_INTERVAL then
 		stale.quests, lastQuestRead = nil, now
@@ -196,6 +203,12 @@ local function beat()
 	schedule()
 end
 
+-- The guide addon has no event for others to listen to.
+local function checkStep()
+	guideStep()
+	if messages["guide step"].waiting then schedule() end
+end
+
 local function start()
 	if running then return end
 	running = true
@@ -208,6 +221,7 @@ local function start()
 	add(LAST)
 	pcall(ns.ForgetDungeon)
 	heartbeat = C_Timer.NewTicker(HEARTBEAT, beat)
+	stepCheck = C_Timer.NewTicker(STEP_CHECK, checkStep)
 	schedule()
 end
 
@@ -216,6 +230,7 @@ local function stop()
 	running = false
 	for event in pairs(EVENTS) do pcall(events.UnregisterEvent, events, event) end
 	heartbeat:Cancel()
+	stepCheck:Cancel()
 	messages, order, questKeys, current = {}, {}, {}, nil
 	Strip.SetShown(false)
 end
@@ -279,6 +294,8 @@ local commands = {
 		local run = ns.CurrentRun()
 		print("   dungeon: " .. (run and ("%s (%d), map %s, %s, %d XP, %d copper, %d encounters and %d kinds of enemies killed"):format(run.name or "unavailable", run.id,
 			run.map or "unavailable", run.started and time() - run.started .. " s since the first pull" or "nothing pulled yet", run.xp, run.money, #run.kills, #run.names) or "none"))
+		local ok2, step = pcall(ns.ReadGuideStep)
+		print("   RestedXP step: " .. (ok2 and step and ("%s, step %d, %d lines"):format(step.guide or "unnamed guide", step.steps[1].index, #step.steps[1].lines) or ok2 and "none" or "unavailable"))
 		local learned = professions()
 		if not learned then print("   professions: unavailable") end
 		for _, p in ipairs(learned or {}) do print(("   %s: %d of %d"):format(p.name, p.skill, p.maximum)) end

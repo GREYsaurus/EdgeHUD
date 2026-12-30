@@ -11,6 +11,11 @@ Keep the debug view open on another screen: tray icon, **Open debug view**.
 
 - [ ] The gold part of the XP bar adds up the finished quests' XP. Turn one in: the purple part grows by that much
 
+## RestedXP
+- [ ] The Quests tab shows the same step as RestedXP's own window, without stray codes in the text
+- [ ] Finish a part, move to the next step or pick another step in RestedXP: it follows within a second or two
+- [ ] Without a guide open, or on a character without RestedXP, the quests fill the page
+
 ## Dungeons
 - [ ] Walk in: the Dungeon tab opens with the right name, bosses and map. Walk out: the tab from before is back
 - [ ] The clock starts with the first pull and matches a stopwatch

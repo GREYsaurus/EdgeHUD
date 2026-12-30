@@ -31,6 +31,7 @@
 			<div><h2>Vitals</h2><table id="vitals"></table></div>
 			<div><h2>Class trainer</h2><table id="trainer"></table></div>
 			<div><h2>Professions</h2><table id="professions"></table></div>
+			<div><h2>RestedXP step</h2><table id="step"></table></div>
 			<div><h2>Dungeon</h2><table id="dungeon"></table></div>
 			<div><h2>Materials</h2><table id="materials"></table></div>
 			<div><h2>Recipes</h2><table id="recipes"></table></div>
@@ -80,6 +81,8 @@
 					const professions = d.view.professions;
 					fill("professions", !professions ? [["No data", ""]] : !professions.known ? [["Professions", null]] : professions.known.length
 						? professions.known.map(p => [`${p.name} (${p.id})`, `${p.skill} of ${p.maximum}`]) : [["None learned", ""]]);
+					const step = d.view.step;
+					fill("step", !step || !step.steps.length ? [["None", ""]] : step.steps.flatMap(s => s.lines.map(l => [`${s.index}${s.meanwhile ? ", meanwhile" : ""}`, `${l.text}${l.done ? " (done)" : ""}`])));
 					const run = d.dungeon;
 					fill("dungeon", !run ? [["None", ""]] : [["Name", run.name], ["Id", run.instance], ["First pull", run.started ? new Date(run.started * 1000).toLocaleTimeString() : "Not yet"], ["XP", run.xp], ["Copper", run.money],
 						["Map id", d.view.run.map], ["Wing", run.here || "–"], ["Encounters", (d.view.kills ? d.view.kills.encounters : []).map(k => k.id).join(", ") || "None"],

@@ -14,10 +14,10 @@ public static class Protocol
     public const int FrameBytes = (Columns * Rows - ReferenceCells) * 3 / 8;
     public const int HeaderBytes = 7, CrcBytes = 2;
     public const int MaxPayload = FrameBytes - HeaderBytes - CrcBytes;
-    public const int MaxPages = 32, MaxTextBytes = 48, MaxObjectiveBytes = 80, MaxQuests = 60;
+    public const int MaxPages = 32, MaxTextBytes = 48, MaxObjectiveBytes = 80, MaxLineBytes = 160, MaxQuests = 60;
 
     public const byte Version = 1;
-    public const byte CharacterMessage = 1, StatusMessage = 2, QuestMessage = 3, QuestListMessage = 4, TrainerMessage = 5, ProfessionsMessage = 6, MaterialsMessage = 7, RecipesMessage = 8, RunMessage = 9, KillsMessage = 10;
+    public const byte CharacterMessage = 1, StatusMessage = 2, QuestMessage = 3, QuestListMessage = 4, TrainerMessage = 5, ProfessionsMessage = 6, MaterialsMessage = 7, RecipesMessage = 8, RunMessage = 9, KillsMessage = 10, StepMessage = 11;
 
     /// <summary>Black, white, red, green, blue, cyan, magenta, yellow. Bit 2 is red, bit 0 is blue.</summary>
     public static ReadOnlySpan<byte> References => [0b000, 0b111, 0b100, 0b010, 0b001, 0b011, 0b101, 0b110];
@@ -420,6 +420,40 @@ public static class Protocol
         return new KillsSnapshot(owner, instance, started, encounters, names);
     }
 
+    public static byte[] EncodeStep(StepSnapshot step)
+    {
+        var w = new FieldWriter();
+        w.Text(1, step.Owner);
+        w.Text(2, step.Guide);
+        foreach (var s in step.Steps)
+        {
+            w.Raw(3, [(byte)(s.Index >> 8), (byte)s.Index, (byte)(s.Meanwhile ? 1 : 0), .. FieldWriter.Cut(s.Title ?? "", MaxTextBytes)]);
+            foreach (var l in s.Lines) w.Raw(4, [(byte)((l.Done ? 1 : 0) | (l.Info ? 2 : 0)), .. FieldWriter.Cut(l.Text, MaxLineBytes)]);
+        }
+        return w.Bytes;
+    }
+
+    /// <summary>Null when the field list itself is malformed.</summary>
+    public static StepSnapshot? DecodeStep(ReadOnlySpan<byte> payload)
+    {
+        if (ReadFields(payload) is not { } fields) return null;
+        string? owner = null, guide = null;
+        var steps = new List<GuideStep>();
+        List<StepLine>? lines = null;
+        foreach (var (id, value) in fields)
+            switch (id)
+            {
+                case 1: owner = Text(value); break;
+                case 2: guide = Text(value); break;
+                case 3 when value.Length >= 3:
+                    lines = [];
+                    steps.Add(new GuideStep(value[0] << 8 | value[1], value.Length > 3 ? Text(value[3..]) : null, (value[2] & 1) != 0, lines));
+                    break;
+                case 4 when value.Length > 1: lines?.Add(new StepLine(Text(value[1..]), (value[0] & 1) != 0, (value[0] & 2) != 0)); break;
+            }
+        return new StepSnapshot(owner, guide, steps);
+    }
+
     public static byte[] EncodeQuestList(QuestListSnapshot list)
     {
         var w = new FieldWriter();
@@ -539,6 +573,16 @@ public sealed record Kill(long Id, int After);
 /// <param name="Encounters">By the game's encounter id.</param>
 /// <param name="Names">Everything that died, by <see cref="DungeonRun.NameSum"/>.</param>
 public sealed record KillsSnapshot(string? Owner, long? Instance, long? Started, IReadOnlyList<Kill> Encounters, IReadOnlyList<Kill> Names);
+
+/// <param name="Info">Only explains something; there is nothing to finish.</param>
+public sealed record StepLine(string Text, bool Done, bool Info);
+
+/// <param name="Title">Null when the step only has a number.</param>
+/// <param name="Meanwhile">Goes on besides the step you are on.</param>
+public sealed record GuideStep(int Index, string? Title, bool Meanwhile, IReadOnlyList<StepLine> Lines);
+
+/// <summary>What the RestedXP addon shows. No steps without it or without a guide in it.</summary>
+public sealed record StepSnapshot(string? Owner, string? Guide, IReadOnlyList<GuideStep> Steps);
 
 /// <summary>Which quests are in the log, in order. Null ids mean the log could not be read.</summary>
 public sealed record QuestListSnapshot(string? Owner, IReadOnlyList<uint>? Ids);

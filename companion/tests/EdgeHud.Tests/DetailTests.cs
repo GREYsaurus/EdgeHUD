@@ -201,6 +201,18 @@ public class DetailTests
     }
 
     [Fact]
+    public void Guide_steps_survive_encode_and_decode()
+    {
+        var step = new StepSnapshot("Thörnwick", "11-20", [new(300, "Title", false, [new("Do\nit", true, false), new("Info", false, true)]), new(2, null, true, [])]);
+        var read = Protocol.DecodeStep(Protocol.EncodeStep(step))!;
+        Assert.Equal((step.Owner, step.Guide, 2), (read.Owner, read.Guide, read.Steps.Count));
+        Assert.Equal(step.Steps[0].Lines, read.Steps[0].Lines);
+        Assert.Equal(step.Steps[0] with { Lines = [] }, read.Steps[0] with { Lines = [] });
+        Assert.Equal((2, null, true), (read.Steps[1].Index, read.Steps[1].Title, read.Steps[1].Meanwhile));
+        Assert.Null(Protocol.DecodeStep(Protocol.EncodeStep(step).AsSpan()[..^1]));
+    }
+
+    [Fact]
     public void Random_payloads_never_throw()
     {
         var random = new Random(7);
@@ -218,6 +230,7 @@ public class DetailTests
             Protocol.DecodeRecipes(bytes);
             Protocol.DecodeRun(bytes);
             Protocol.DecodeKills(bytes);
+            Protocol.DecodeStep(bytes);
         }
     }
 }

@@ -10,7 +10,7 @@ ns.Protocol = P
 
 P.COLUMNS, P.ROWS, P.CELL = 132, 3, 3
 P.MARGIN_LEFT = 24
-P.CHARACTER, P.STATUS, P.QUEST, P.QUEST_LIST, P.TRAINER, P.PROFESSIONS, P.MATERIALS, P.RECIPES, P.RUN, P.KILLS = 1, 2, 3, 4, 5, 6, 7, 8, 9, 10
+P.CHARACTER, P.STATUS, P.QUEST, P.QUEST_LIST, P.TRAINER, P.PROFESSIONS, P.MATERIALS, P.RECIPES, P.RUN, P.KILLS, P.STEP = 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11
 
 -- Black, white, red, green, blue, cyan, magenta, yellow. Bit 2 is red, bit 0 is blue.
 P.REFERENCES = { 0, 7, 4, 2, 1, 3, 5, 6 }
@@ -21,7 +21,7 @@ local DATA_CELLS = CELLS - #P.REFERENCES
 local FRAME_BYTES = floor(DATA_CELLS * 3 / 8)
 local HEADER = 7
 local MAX_PAYLOAD = FRAME_BYTES - HEADER - 2
-local MAX_TEXT, MAX_OBJECTIVE = 48, 80
+local MAX_TEXT, MAX_OBJECTIVE, MAX_LINE = 48, 80, 160
 P.MAX_QUESTS, P.MAX_SPELLS = 60, 80
 
 local crcTable = {}
@@ -152,6 +152,21 @@ function P.EncodeKills(name, run)
 	local parts = { text(1, name), u32(2, run.id), u32(5, run.started) }
 	for _, kill in ipairs(run.kills) do parts[#parts + 1] = char(8, 6) .. u32bytes(kill[1]) .. u16bytes(kill[2]) end
 	for _, kill in ipairs(run.names) do parts[#parts + 1] = char(9, 6) .. u32bytes(kill[1]) .. u16bytes(kill[2]) end
+	return table.concat(parts)
+end
+
+-- found is nil without a guide addon. Each step is followed by its lines.
+function P.EncodeStep(name, found)
+	if not found then return text(1, name) end
+	local parts = { text(1, name), text(2, found.guide) }
+	for _, step in ipairs(found.steps) do
+		local value = u16bytes(step.index) .. char(step.meanwhile and 1 or 0) .. cut(step.title or "", MAX_TEXT)
+		parts[#parts + 1] = char(3, #value) .. value
+		for _, line in ipairs(step.lines) do
+			value = char((line.done and 1 or 0) + (line.info and 2 or 0)) .. cut(line.text, MAX_LINE)
+			parts[#parts + 1] = char(4, #value) .. value
+		end
+	end
 	return table.concat(parts)
 end
 

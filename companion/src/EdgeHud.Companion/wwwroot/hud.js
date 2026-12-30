@@ -23,11 +23,11 @@
 
 	const $ = id => document.getElementById(id);
 	const number = new Intl.NumberFormat("en-US");
-	const QUESTS_PER_PAGE = 6;
 	const OBJECTIVES_SHOWN = 4;
 	let paceMode = "recent";
 	let questPage = 0;
 	let questsShown = "";
+	let stepShown = "";
 	let guide = null;
 	let guideShown = "";
 	let notesFrom = 0;
@@ -197,12 +197,36 @@
 		return card;
 	}
 
+	// What RestedXP shows in the game. Without it the quests have the page to themselves.
+	function showGuideStep(step) {
+		const steps = step ? step.steps : [];
+		$("guideStep").hidden = !steps.length;
+		document.querySelector(".quests").classList.toggle("with-step", steps.length > 0);
+		if (!steps.length || $("hud").dataset.tab !== "quests") return; // sizes can only be measured while it is on screen
+		const key = JSON.stringify([step, innerWidth, innerHeight]);
+		if (key === stepShown) return;
+		stepShown = key;
+		const main = steps.find(s => !s.meanwhile);
+		$("guideStepLabel").textContent = ["RestedXP", step.guide, main && !main.title && `step ${main.index}`].filter(Boolean).join(", ");
+		const list = $("stepLines");
+		list.replaceChildren(...steps.flatMap(s => [
+			...(s.meanwhile ? [element("step-heading", s.title || "Meanwhile")] : s.title ? [element("step-heading", s.title)] : []),
+			...s.lines.map(l => element(`step-line${l.info ? " info" : l.done ? " done" : ""}${s.meanwhile ? " besides" : ""}`, l.text)),
+		]));
+		fit(list);
+		if (list.scrollHeight <= list.clientHeight) return;
+		const more = element("step-heading", "More in the game");
+		list.append(more);
+		while (list.scrollHeight > list.clientHeight && list.childElementCount > 2) more.previousSibling.remove();
+	}
+
 	function showQuests(log) {
 		const quests = log && log.known ? log.known : [];
 		const ready = quests.filter(q => q.ready && !q.failed);
 		$("questsReady").textContent = ready.length ? `${ready.length} ready` : "";
 		const sorted = [...ready, ...quests.filter(q => q.ready !== true || q.failed)];
-		const pages = Math.max(1, Math.ceil(sorted.length / QUESTS_PER_PAGE));
+		const perPage = $("guideStep").hidden ? 6 : 4;
+		const pages = Math.max(1, Math.ceil(sorted.length / perPage));
 		questPage = Math.min(questPage, pages - 1);
 
 		$("questGrid").hidden = !sorted.length;
@@ -214,7 +238,7 @@
 		$("pageUp").disabled = questPage === 0;
 		$("pageDown").disabled = questPage === pages - 1;
 
-		const page = sorted.slice(questPage * QUESTS_PER_PAGE, (questPage + 1) * QUESTS_PER_PAGE);
+		const page = sorted.slice(questPage * perPage, (questPage + 1) * perPage);
 		const key = JSON.stringify(page);
 		if (key === questsShown) return;
 		questsShown = key;
@@ -408,7 +432,7 @@
 		$("hud").dataset.tab = name;
 		for (const tab of document.querySelectorAll(".tab")) tab.setAttribute("aria-selected", String(tab.dataset.tab === name));
 		disarmReset();
-		guideShown = professionShown = runShown = "";
+		guideShown = professionShown = runShown = stepShown = "";
 	}
 
 	// Opens the dungeon view on the way in and goes back on the way out. In between touch decides.
@@ -516,6 +540,7 @@
 		if (last.character) {
 			showCharacter(last.character, last.rates, last.quests && last.quests.readyXp);
 			showVitals(last.vitals, last.advice);
+			showGuideStep(last.step);
 			showQuests(last.quests);
 			showGuide(last.character);
 			followDungeon(last.dungeon);
