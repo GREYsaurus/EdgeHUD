@@ -282,28 +282,31 @@
 	// Some spells have their rank in the name already.
 	const spellName = s => (s.rank > 1 && !/ [IVX]+$/.test(s.name) ? `${s.name} ${s.rank}` : s.name);
 
-	// Earlier levels with something the guide says to buy and you don't have, the latest first. Before the first
-	// visit nobody knows what you have, so that is all of them.
-	function missedTraining(rows, latest, visited, spells) {
-		if (visited === false) return rows.filter(r => r.level < latest && r.buy).reverse().map(r => [r.level, r.buy]);
+	// What the guide says to buy up to your level and you don't have, as [level, spells] with the latest first. Before
+	// the first visit nobody knows what you have, so that is everything. Null while it isn't known yet.
+	function unlearnedTraining(rows, visited, spells) {
+		if (visited === false) return rows.filter(r => r.buy).reverse().map(r => [r.level, r.buy]);
+		if (!visited || !spells) return null;
 		const byLevel = new Map();
-		for (const s of spells || []) if (s.level < latest) byLevel.set(s.level, [...(byLevel.get(s.level) || []), spellName(s)]);
+		for (const s of spells) byLevel.set(s.level, [...(byLevel.get(s.level) || []), spellName(s)]);
 		return [...byLevel].sort((a, b) => b[0] - a[0]).map(([level, names]) => [level, names.join(", ")]);
 	}
 
 	function showTraining(level, visited, spells) {
 		const rows = guide.training || [];
-		const current = rows.findLastIndex(r => r.level <= level);
-		const row = (r, now) => entry(now, `Level ${r.level}${now ? ", latest" : ""}`, r.buy || "Nothing you need", ["entry-skip", r.skip && `Can wait or skip: ${r.skip}`]);
-		const first = current >= 0 ? [row(rows[current], true)] : [];
-		const missed = current >= 0 ? missedTraining(rows, rows[current].level, visited, spells).map(([at, buy]) => {
-			const e = entry(false, `Level ${at}, missed`, buy);
-			e.classList.add("missed");
+		const reached = rows.filter(r => r.level <= level);
+		const latest = reached.length ? reached[reached.length - 1].level : 0;
+		const unlearned = latest ? unlearnedTraining(reached, visited, spells) : null;
+		const ready = (unlearned || []).map(([at, buy]) => {
+			const e = entry(at >= latest, `Level ${at}, ${at >= latest ? "latest" : "missed"}`, buy);
+			e.classList.toggle("missed", at < latest);
 			return e;
-		}) : [];
-		const all = [...first, ...missed, ...rows.slice(current + 1).map(r => row(r, false))];
+		});
+		if (unlearned && !ready.length) ready.push(entry(true, `Up to level ${level}`, "You have it all"));
+		const all = [...ready, ...rows.slice(reached.length).map(r => entry(false, `Level ${r.level}`, r.buy || "Nothing you need",
+			["entry-skip", r.skip && `Can wait or skip: ${r.skip}`]))];
 		const fitted = fillList("guideTraining", all.length ? all : [entry(true, "", "Nothing listed")]);
-		let hidden = first.length + missed.length - fitted;
+		let hidden = ready.length - fitted;
 		if (hidden <= 0) return;
 		const list = $("guideTraining");
 		const more = element("entry", "");

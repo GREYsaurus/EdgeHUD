@@ -106,8 +106,8 @@ the strip's rectangle is copied out of it and decoded.
 
 ## Guides
 
-The Guide tab shows the next talent point, what to train and notes for your class and level. Spells from earlier
-levels that the guide says to buy stay listed as missed until your trainer has taught you them. The guides themselves
+The Guide tab shows the next talent point, what to train and notes for your class and level. Up to your level it
+lists only the spells the guide says to buy that you don't have yet, once you have opened your trainer's window. The guides themselves
 aren't part of this project. To add your own, write `guides\guides.json`, which git ignores, and run
 `tools\publish.ps1`:
 
