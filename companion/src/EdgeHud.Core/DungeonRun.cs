@@ -2,18 +2,15 @@ using System.Text;
 
 namespace EdgeHud.Core;
 
-// Rare: Rare or optional, so a run is finished without it
-// Side: Alliance or Horde when only that side can fight it
-// X: Where it stands on the map picture, from 0 to 1. The same goes for Y.
+// Rare: rare or optional, the run is finished without it. Side: only that side can fight it
+// X, Y: where it stands on the map picture, 0 to 1
 public sealed record GuideBoss(string Name, bool Rare, string? Side, IReadOnlyList<long>? Encounters, double? X = null, double? Y = null);
 
 public sealed record GuideSpot(double X, double Y);
 
 public sealed record GuidePicture(int Width, int Height);
 
-// A dungeon, or one wing of it
-// Instance: The game's id for it. Wings share one.
-// Maps: The game's map ids of this wing, when they tell it apart
+// a dungeon, or one wing of it. wings share one Instance, Maps are this wing's map ids if the game tells them apart
 public sealed record DungeonGuide(string Name, long Instance, IReadOnlyList<long>? Maps, IReadOnlyList<long>? Quests, IReadOnlyList<GuideBoss>? Bosses, GuidePicture? Map, GuideSpot? Entrance);
 
 // KilledAfter: Seconds after the first pull. Null while it is alive.
@@ -22,11 +19,8 @@ public sealed record DungeonBoss(string Name, bool Rare, int? KilledAfter, doubl
 // FinishedAfter: When the last boss that counts died, in seconds after the first pull
 public sealed record DungeonWing(string Key, string Name, IReadOnlyList<DungeonBoss> Bosses, IReadOnlyList<long> Quests, int? FinishedAfter, GuidePicture? Map, GuideSpot? Entrance);
 
-// What the HUD shows while the character is in a dungeon
-// Started: The first pull, in seconds since 1970. Null before it.
-// Xp: Gained in the dungeon. Null when unknown, like Money, which is in copper.
-// Here: The key of the wing this seems to be. Null when nothing gives it away.
-// Wings: One for most dungeons, none without a guide
+// the run I'm in. Started: first pull, unix seconds. Money in copper. Here: the wing's key
+// null = unknown, or not started yet
 public sealed record DungeonRun(long Instance, string? Name, long? Started, long? Xp, long? Money, string? Here, IReadOnlyList<DungeonWing> Wings)
 {
     // Null outside of dungeons

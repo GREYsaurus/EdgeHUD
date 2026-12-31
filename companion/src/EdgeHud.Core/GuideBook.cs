@@ -13,10 +13,7 @@ public sealed record ClassGuide(IReadOnlyList<GuideTalent>? Talents, IReadOnlyLi
 
 public sealed record GuideMaterial(string Name, int Count, long? Id = null);
 
-// What raises a profession between two skill levels
-// Crafts: How many it takes on average for the whole step. Null for gathering.
-// Materials: For all of those crafts together
-// Source: Where the recipe comes from
+// one step of leveling a profession. Crafts: average for the whole step, null for gathering. Materials: for all of them
 public sealed record ProfessionStep(int From, int To, string Name, int? Crafts, IReadOnlyList<GuideMaterial>? Materials, string? Source, string? Where, string? Note,
     long? Recipe = null, IReadOnlyList<GuidePlace>? LearnFrom = null);
 

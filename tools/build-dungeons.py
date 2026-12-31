@@ -1,8 +1,6 @@
-"""Makes guides/dungeons.json and guides/maps/ for the companion's dungeon view, out of what is installed on this PC:
-the dungeon data of the OneForAll addon and the room pictures in the game's own files. Reads both, changes neither.
-The result is for this PC only: parts of the map data may not be passed on. Needs LuaJIT and Pillow.
-
+"""makes guides/dungeons.json and guides/maps/ from the OneForAll addon and the game's files. needs LuaJIT and Pillow
 python tools/build-dungeons.py "<World of Warcraft folder>"
+only for this PC, parts of the map data may not be passed on
 """
 import io
 import json

@@ -1,6 +1,4 @@
--- remembers what the class trainer still has to teach. the game only tells while the trainer's window is open, so I save
--- the list then and compare it with the level later
--- only reads the list, never buys, picks or changes the window's filters
+-- remembers what the class trainer still has to teach. the game only tells while the window is open, so I save it then
 local _, ns = ...
 
 local plain, first = ns.Plain, ns.First

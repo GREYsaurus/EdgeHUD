@@ -33,9 +33,7 @@ public sealed record QuestLogView(int Total, IReadOnlyList<QuestSnapshot>? Known
     }
 }
 
-// Vitals: Null until the addon has sent it, like Quests
-// Trainer: The spells the class trainer can teach now. Null while unknown.
-// Professions: Null until the addon has sent them, like Materials and Recipes
+// null = the addon hasn't sent it yet
 public sealed record HudView(HudStatus Status, double? AgeSeconds, CharacterSnapshot? Character, XpRates? Rates, StatusSnapshot? Vitals, QuestLogView? Quests, IReadOnlyList<TrainerSpell>? Trainer, ProfessionsSnapshot? Professions, MaterialsSnapshot? Materials, RecipesSnapshot? Recipes, RunSnapshot? Run, KillsSnapshot? Kills, StepSnapshot? Step, CooldownsSnapshot? Cooldowns);
 
 public sealed record DecodeStats(long Captures, long Accepted, long Repeats, IReadOnlyDictionary<Reject, long> Rejected, byte? Sequence, Reject LastResult);

@@ -617,9 +617,7 @@ public sealed record StepSnapshot(string? Owner, string? Guide, IReadOnlyList<Gu
 // Ready: When it can be used again, in seconds since 1970, or 0 for now. Null while the game hides it.
 public sealed record Craft(long Id, string Name, long? Ready);
 
-// Home: Where the hearthstone goes
-// Hearthstone: When it is ready, as in Craft
-// Crafts: The ones with a long cooldown that this character knows
+// Home: where the hearthstone goes. Hearthstone: when it's ready, as in Craft. Crafts: known ones with a long cooldown
 public sealed record CooldownsSnapshot(string? Owner, string? Home, long? Hearthstone, IReadOnlyList<Craft>? Crafts);
 
 // Which quests are in the log, in order. Null ids mean the log could not be read.

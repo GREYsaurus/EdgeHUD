@@ -2,9 +2,8 @@ using System.Text.RegularExpressions;
 
 namespace EdgeHud.Core;
 
-// Which of the trainer's spells the guide says to buy
-// Spells: Null while the trainer's list is unknown
-// NextLevel: The next level at which the guide has something to buy
+// which trainer spells the guide says to buy. Spells is null while the list is unknown
+// NextLevel: next level with something to buy
 public sealed partial record TrainerAdvice(IReadOnlyList<TrainerSpell>? Spells, int? NextLevel)
 {
     // Null without a guide, which leaves the trainer's own count

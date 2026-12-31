@@ -135,9 +135,8 @@ public static class HudServer
         }
     }
 
-    // Any website can try to reach a local port. The Host check stops DNS rebinding and the Origin
-    // check stops pages other than ours. A packaged widget runs from local files, whose origin is "null",
-    // and a website can produce that too, so the widget also has to show the key it was built with
+    // any website can try to reach a local port. Host check stops DNS rebinding, Origin check stops other pages
+    // a packaged widget's origin is "null", which a website can fake, so it has to show its key too
     private static bool IsOurs(HttpRequest request, int port, string widgetKey)
     {
         string[] hosts = [$"127.0.0.1:{port}", $"localhost:{port}"];
