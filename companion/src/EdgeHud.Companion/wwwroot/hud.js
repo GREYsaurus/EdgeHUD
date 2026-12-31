@@ -40,6 +40,12 @@
 	let professionId = 0;
 	try { professionId = Number(localStorage.getItem("profession")); } catch { /* not remembered */ }
 	const maps = {}; // the pictures by wing, as data addresses
+	const CHARACTERS_SHOWN = 6;
+	const SECONDARY = [185, 129, 356]; // cooking, first aid and fishing
+	let characterPage = 0;
+	let charactersShown = "";
+	let armedCharacter = null; // tapped once, a second tap forgets it
+	let armedTimer = 0;
 	let runInstance = null; // of the dungeon the view was opened for
 	let tabBefore = "overview";
 	let wingChosen = null; // by touch, until the game gives another one away
@@ -81,6 +87,14 @@
 		const hours = Math.floor(minutes / 60);
 		return hours < 100 ? `${hours}h ${String(minutes % 60).padStart(2, "0")}m` : "100h+";
 	}
+
+	// How long until a moment in seconds since 1970, or null when it is there already.
+	function until(ready) {
+		const left = ready - Date.now() / 1000;
+		if (left <= 0) return null;
+		return left < 48 * 3600 ? duration(left) : `${Math.floor(left / 86400)}d ${Math.floor(left / 3600) % 24}h`;
+	}
+	const readyText = ready => (known(ready) ? until(ready) || "Ready" : null);
 
 	// .NET writes a time span as [days.]hh:mm:ss[.fraction].
 	function seconds(span) {
@@ -156,7 +170,7 @@
 		return known(next) ? `At level ${next}` : "Up to date";
 	}
 
-	function showVitals(v, advice) {
+	function showVitals(v, advice, cooldowns) {
 		function row(id, text, attention) {
 			set(id, v ? text : "–");
 			$(id).parentElement.classList.toggle("attention", Boolean(v && attention));
@@ -169,6 +183,7 @@
 		row("talents", known(s.talentPoints) ? s.talentPoints ? `${s.talentPoints} to spend` : "All spent" : null, s.talentPoints > 0);
 		const trainer = trainerText(s, advice);
 		row("trainer", trainer, /to learn$/.test(trainer));
+		set("hearthstone", cooldowns ? readyText(cooldowns.hearthstone) : "–");
 	}
 
 	function element(className, text) {
@@ -464,10 +479,94 @@
 			["entry-learn", hasRecipe(s, recipes) === false ? learnText(s, recipes, 1) : ""])) : [entry(false, "", "Nothing after this")]);
 	}
 
+	function craftRow(craft) {
+		const row = element("craft", "");
+		const text = readyText(craft.ready);
+		row.append(element("craft-name", craft.name), element(`craft-ready${text === "Ready" ? " ready" : ""}`, text || "Unavailable"));
+		return row;
+	}
+
+	function lastPlayed(at) {
+		const hours = Math.floor((Date.now() / 1000 - at) / 3600);
+		if (hours < 1) return "Played within the hour";
+		if (hours < 48) return `Played ${hours === 1 ? "an hour" : `${hours} hours`} ago`;
+		return `Played ${amount(Math.floor(hours / 24))} days ago`;
+	}
+
+	// What the card says, in the order it says it.
+	function characterLines(c) {
+		const atCap = c.xpMax === 0 || (known(c.level) && c.level === c.levelCap);
+		const rested = !atCap && known(c.rested) && c.xpMax ? c.rested ? `${Math.round(c.rested / c.xpMax * 100)}% rested` : "Not rested" : null;
+		const skills = [...(c.professions || [])].sort((a, b) => SECONDARY.includes(a.id) - SECONDARY.includes(b.id));
+		const crafts = (c.crafts || []).filter(x => known(x.ready));
+		return [
+			["character-name", `${c.name}${known(c.level) ? ` ${c.level}` : ""}`],
+			["character-main", [known(c.money) && coins(c.money), rested].filter(Boolean).join(", ")],
+			["character-skills", skills.map(p => `${p.name} ${p.skill}`).join(", ")],
+			["character-crafts", crafts.some(x => !until(x.ready)) && `Ready: ${crafts.filter(x => !until(x.ready)).map(x => x.name).join(", ")}`],
+			["character-waits", crafts.filter(x => until(x.ready)).map(x => `${x.name} in ${until(x.ready)}`).join(", ")],
+			["character-seen", armedCharacter === c.key ? "Tap again to remove" : lastPlayed(c.lastSeen)],
+		].filter(([, text]) => text);
+	}
+
+	function disarmCharacter() {
+		clearTimeout(armedTimer);
+		armedCharacter = null;
+	}
+
+	function characterCard(c, lines) {
+		const card = document.createElement("button");
+		card.type = "button";
+		card.className = `character${armedCharacter === c.key ? " armed" : ""}`;
+		const [, color] = CLASSES[c.class] || [];
+		if (color) card.style.setProperty("--class", color);
+		card.append(...lines.map(([className, text]) => element(className, text)));
+		card.addEventListener("click", () => {
+			const again = armedCharacter === c.key;
+			disarmCharacter();
+			if (again) {
+				if (socket && socket.readyState === WebSocket.OPEN) socket.send(`forget:${c.key}`);
+			} else {
+				armedCharacter = c.key;
+				armedTimer = setTimeout(() => { disarmCharacter(); render(); }, 3000);
+			}
+			render();
+		});
+		return card;
+	}
+
+	function showCharacters(cooldowns, characters) {
+		if ($("hud").dataset.tab !== "characters") return;
+		const { home, hearthstone } = cooldowns || {};
+		set("home", cooldowns ? home : "–");
+		const ready = cooldowns ? readyText(hearthstone) : "";
+		$("homeReady").textContent = ready === null ? "Cooldown unavailable" : ready && ready !== "Ready" ? `Ready in ${ready}` : ready;
+		$("homeReady").classList.toggle("ready", ready === "Ready");
+		const crafts = (cooldowns && cooldowns.crafts) || [];
+		$("crafts").replaceChildren(...(crafts.length ? crafts.map(craftRow) : [element("note", cooldowns ? "None on this character" : "–")]));
+		fit($("characterNow"));
+
+		const pages = Math.max(1, Math.ceil(characters.length / CHARACTERS_SHOWN));
+		characterPage = Math.min(characterPage, pages - 1);
+		$("characterGrid").hidden = !characters.length;
+		$("charactersEmpty").hidden = characters.length > 0;
+		$("characterPager").hidden = pages === 1;
+		$("charactersPage").textContent = `${characterPage + 1} of ${pages}`;
+		$("charactersUp").disabled = characterPage === 0;
+		$("charactersDown").disabled = characterPage === pages - 1;
+		const page = characters.slice(characterPage * CHARACTERS_SHOWN, (characterPage + 1) * CHARACTERS_SHOWN).map(c => [c, characterLines(c)]);
+		// Only when a text changes, so a touch never lands on a card that is just being replaced.
+		const key = JSON.stringify([page.map(([c, lines]) => [c.key, lines]), armedCharacter]);
+		if (key === charactersShown) return;
+		charactersShown = key;
+		$("characterGrid").replaceChildren(...page.map(([c, lines]) => characterCard(c, lines)));
+	}
+
 	function openTab(name) {
 		$("hud").dataset.tab = name;
 		for (const tab of document.querySelectorAll(".tab")) tab.setAttribute("aria-selected", String(tab.dataset.tab === name));
 		disarmReset();
+		disarmCharacter();
 		guideShown = professionShown = runShown = stepShown = "";
 	}
 
@@ -479,6 +578,7 @@
 		runInstance = now;
 		wingChosen = wingHere = null;
 		$("dungeonTab").hidden = !run;
+		$("tabs").classList.toggle("crowded", Boolean(run));
 		if (run) {
 			if (tab !== "dungeon") tabBefore = tab;
 			openTab("dungeon");
@@ -575,13 +675,14 @@
 		$("simulated").hidden = !last.simulated;
 		if (last.character) {
 			showCharacter(last.character, last.rates, last.quests && last.quests.readyXp);
-			showVitals(last.vitals, last.advice);
+			showVitals(last.vitals, last.advice, last.cooldowns);
 			showGuideStep(last.step);
 			showQuests(last.quests);
 			showGuide(last.character, last.vitals, last.advice);
 			followDungeon(last.dungeon);
 			showDungeon(last.dungeon, last.quests);
 			showProfessions(last.professions, last.character.level, last.materials, last.recipes);
+			showCharacters(last.cooldowns, last.characters || []);
 		}
 		if (last.status === "stale") $("banner").textContent = `Not live. Last update ${ago(last.ageSeconds)}`;
 	}
@@ -659,6 +760,12 @@
 	for (const [id, step] of [["pageUp", -1], ["pageDown", 1]])
 		$(id).addEventListener("click", () => {
 			questPage = Math.max(0, questPage + step);
+			render();
+		});
+
+	for (const [id, step] of [["charactersUp", -1], ["charactersDown", 1]])
+		$(id).addEventListener("click", () => {
+			characterPage = Math.max(0, characterPage + step);
 			render();
 		});
 

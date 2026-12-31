@@ -9,7 +9,7 @@ namespace EdgeHud.Companion.Capture;
 public sealed class Simulator(TimeProvider clock) : IStripSource
 {
     public static readonly string[] Actions =
-        ["levelUp", "reload", "switchCharacter", "freeze", "cover", "corrupt", "closeGame", "hideValues", "levelCap", "lowSupplies", "manyQuests", "noQuests", "skillUp", "enterDungeon", "pull", "killBoss", "leaveDungeon", "guideStep", "resume"];
+        ["levelUp", "reload", "switchCharacter", "freeze", "cover", "corrupt", "closeGame", "hideValues", "levelCap", "lowSupplies", "manyQuests", "noQuests", "skillUp", "enterDungeon", "pull", "killBoss", "leaveDungeon", "guideStep", "useCooldowns", "resume"];
 
     private const int LevelCap = 60;
     private const int ImageWidth = Protocol.StripWidth + 40, ImageHeight = Protocol.StripHeight + 16, X = 20, Y = 8;
@@ -54,6 +54,8 @@ public sealed class Simulator(TimeProvider clock) : IStripSource
             new(98, null, true, [new("Collect 7 Skeleton Fingers from anything you pass", false, true)])]),
         new(null, null, []),
     ];
+    private readonly CooldownsSnapshot[] _cooldowns =
+        [new("Thornwick", "Darkshire", 0, [new(15846, "Salt Shaker", 0)]), new("Brindlemoor", "Sentinel Hill", 0, [])];
     private int _guideStep = 1;
     private int _dungeon = -1;
     private RunSnapshot? _run;
@@ -106,6 +108,14 @@ public sealed class Simulator(TimeProvider clock) : IStripSource
                     Pull(now);
                     _kills.Add(Bosses[_dungeon][_kills.Count] with { After = (int)(now.ToUnixTimeSeconds() - _run.Started!.Value) });
                     break;
+                case "useCooldowns":
+                    var ready = now.ToUnixTimeSeconds();
+                    _cooldowns[_active] = _cooldowns[_active] with
+                    {
+                        Hearthstone = ready + 3_600,
+                        Crafts = [new(17187, "Transmutes", ready + 169_200), new(11479, "Transmute: Iron to Gold", ready + 65), new(18560, "Mooncloth", ready + 342_000), new(15846, "Salt Shaker", null)],
+                    };
+                    break;
                 case "guideStep": _guideStep = 1 - _guideStep; break;
                 case "leaveDungeon": _run = null; break;
                 case "levelCap": c = c with { Level = LevelCap, Xp = 0, XpMax = 0, Rested = 0 }; break;
@@ -113,6 +123,19 @@ public sealed class Simulator(TimeProvider clock) : IStripSource
             _nextPaint = now;
             _refresh = 0;
         }
+    }
+
+    /// <summary>Characters from earlier, for the list.</summary>
+    public static IEnumerable<KnownCharacter> Others(DateTimeOffset now)
+    {
+        var at = now.ToUnixTimeSeconds();
+        return
+        [
+            new() { Name = "Emberwyn", Realm = "Simulated", Class = "MAGE", Level = 60, LevelCap = LevelCap, XpMax = 0, Rested = 0, Money = 3_120_455, Home = "Ironforge", Hearthstone = at - 100_000, LastSeen = at - 93_000,
+                Professions = [new(197, "Tailoring", 300, 300), new(171, "Alchemy", 285, 300), new(185, "Cooking", 150, 225), new(129, "First Aid", 300, 300)],
+                Crafts = [new(17187, "Transmutes", at - 50), new(18560, "Mooncloth", at + 200_000)] },
+            new() { Name = "Oldbarrel", Realm = "Simulated", Class = "WARRIOR", Level = 11, LevelCap = LevelCap, XpMax = 8_800, Rested = 13_200, Money = 77, LastSeen = at - 3_000_000, Professions = [], Crafts = [] },
+        ];
     }
 
     private void Pull(DateTimeOffset now) => _run = _run! with { Started = _run.Started ?? now.ToUnixTimeSeconds() };
@@ -176,6 +199,7 @@ public sealed class Simulator(TimeProvider clock) : IStripSource
                 Send(Protocol.StatusMessage, Protocol.EncodeStatus(hidden ? new StatusSnapshot() : _status[_active]));
                 Send(Protocol.RunMessage, Protocol.EncodeRun((hidden ? null : _run) is { } run ? run with { Owner = c.Name } : new RunSnapshot { Owner = hidden ? null : c.Name }));
                 Send(Protocol.StepMessage, Protocol.EncodeStep(hidden ? new(null, null, []) : Steps[_guideStep] with { Owner = c.Name }));
+                Send(Protocol.CooldownsMessage, Protocol.EncodeCooldowns(hidden ? new(null, null, null, null) : _cooldowns[_active]));
                 // Everything with a small number is an encounter.
                 Send(Protocol.KillsMessage, Protocol.EncodeKills(new(hidden ? null : c.Name, _run?.Instance, _run?.Started, [.. _kills.Where(k => k.Id < 10_000)], [.. _kills.Where(k => k.Id >= 10_000)])));
                 if (!hidden && _status[_active] is { TrainerVisited: true, TrainerReady: var ready })

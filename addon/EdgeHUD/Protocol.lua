@@ -10,7 +10,7 @@ ns.Protocol = P
 
 P.COLUMNS, P.ROWS, P.CELL = 132, 3, 3
 P.MARGIN_LEFT = 24
-P.CHARACTER, P.STATUS, P.QUEST, P.QUEST_LIST, P.TRAINER, P.PROFESSIONS, P.MATERIALS, P.RECIPES, P.RUN, P.KILLS, P.STEP = 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11
+P.CHARACTER, P.STATUS, P.QUEST, P.QUEST_LIST, P.TRAINER, P.PROFESSIONS, P.MATERIALS, P.RECIPES, P.RUN, P.KILLS, P.STEP, P.COOLDOWNS = 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12
 
 -- Black, white, red, green, blue, cyan, magenta, yellow. Bit 2 is red, bit 0 is blue.
 P.REFERENCES = { 0, 7, 4, 2, 1, 3, 5, 6 }
@@ -166,6 +166,17 @@ function P.EncodeStep(name, found)
 			value = char((line.done and 1 or 0) + (line.info and 2 or 0)) .. cut(line.text, MAX_LINE)
 			parts[#parts + 1] = char(4, #value) .. value
 		end
+	end
+	return table.concat(parts)
+end
+
+-- found is nil when nothing could be read. A craft whose cooldown is hidden goes without a time.
+function P.EncodeCooldowns(name, found)
+	if not found then return text(1, name) end
+	local parts = { text(1, name), text(2, found.home), u32(3, found.hearthstone) }
+	for _, craft in ipairs(found.crafts) do
+		local value = u32bytes(craft.id) .. u32bytes(craft.ready or 1) .. cut(craft.name, MAX_TEXT)
+		parts[#parts + 1] = char(4, #value) .. value
 	end
 	return table.concat(parts)
 end

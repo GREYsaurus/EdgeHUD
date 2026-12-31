@@ -54,6 +54,14 @@ Keep the debug view open on another screen: tray icon, **Open debug view**.
       whether the guide wants it: check that none is judged wrongly
 - [ ] Level up: both lists move on. Switch to another class: its guide appears
 
+## Hearthstone, cooldowns and other characters
+- [ ] The Characters tab names the inn your hearthstone goes to. Set it to another inn: it follows
+- [ ] Use the hearthstone: Overview and Characters count down like its tooltip, also after `/reload` and in combat
+- [ ] Use a transmute, Mooncloth or a Salt Shaker: it counts down like the game's own window
+- [ ] Switch character: the first one shows under the others with the right level, gold, rested XP and professions
+- [ ] Close and start the companion: the others are still there
+- [ ] Tap a character twice: it goes away, and comes back once you play it
+
 ## Tabs
 - [ ] Each tab opens on the first touch, and tapping doesn't stop your character from running
 - [ ] Session: gold gained matches what you earned. Reset session needs two taps

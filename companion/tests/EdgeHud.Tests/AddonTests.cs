@@ -57,6 +57,7 @@ public class AddonTests
         var recipes = new Dictionary<string, RecipesSnapshot>();
         var runs = new Dictionary<string, RunSnapshot>();
         var steps = new Dictionary<string, StepSnapshot>();
+        var cooldowns = new Dictionary<string, CooldownsSnapshot>();
         var kills = new Dictionary<string, KillsSnapshot>();
         var quests = new Dictionary<uint, QuestSnapshot>();
         var assembler = new MessageAssembler();
@@ -88,6 +89,7 @@ public class AddonTests
                 case Protocol.RecipesMessage: recipes[name] = Protocol.DecodeRecipes(payload)!; break;
                 case Protocol.RunMessage: runs[name] = Protocol.DecodeRun(payload)!; break;
                 case Protocol.StepMessage: steps[name] = Protocol.DecodeStep(payload)!; break;
+                case Protocol.CooldownsMessage: cooldowns[name] = Protocol.DecodeCooldowns(payload)!; break;
                 case Protocol.KillsMessage: kills[name] = Protocol.DecodeKills(payload)!; break;
                 case Protocol.QuestMessage: var quest = Protocol.DecodeQuest(payload)!; quests[quest.Id] = quest; break;
                 default: Assert.Fail($"Unknown message type {frame.Type}"); break;
@@ -134,6 +136,13 @@ public class AddonTests
         Assert.InRange(kills["dungeon"].Encounters[0].After, 1, 3);
         Assert.Equal(DungeonRun.NameSum("Sneed's Shredder"), Assert.Single(kills["dungeon"].Names).Id);
         Assert.Null(runs["long"].Instance);
+
+        Assert.Equal(("Thörnwick", "Darkshire", 0L), (cooldowns["sample"].Owner, cooldowns["sample"].Home, cooldowns["sample"].Hearthstone));
+        Assert.Empty(cooldowns["sample"].Crafts!);
+        Assert.Equal(["Transmutes", "Mooncloth", "Salt Shaker"], cooldowns["cooldowns"].Crafts!.Select(c => c.Name));
+        Assert.Equal((0L, 0L), (cooldowns["cooldowns"].Crafts![1].Ready, cooldowns["cooldowns"].Crafts![2].Ready));
+        Assert.InRange(cooldowns["cooldowns"].Crafts![0].Ready!.Value - cooldowns["cooldowns"].Hearthstone!.Value, 169_200 - 3_002, 169_200 - 2_998);
+        Assert.Equal((null, null), (cooldowns["hidden"].Home, cooldowns["hidden"].Hearthstone));
 
         Assert.Empty(steps["sample"].Steps);
         Assert.Equal(("Thörnwick", "06-10 Durotar", 2), (steps["step"].Owner, steps["step"].Guide, steps["step"].Steps.Count));

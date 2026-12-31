@@ -26,6 +26,10 @@ if arg[1] == "export" then
 		end)
 	end
 	export("sample")
+	game.recipes[17187], game.recipes[17560], game.recipes[18560], game.items[15846] = true, true, true, { 0, 1, 0 }
+	game.cooldowns = { [6948] = { game.now - 600, 3600 }, [17187] = { game.now, 169200 }, [15846] = { game.now, 1.5 } }
+	export("cooldowns")
+	game.recipes[17187], game.recipes[17560], game.recipes[18560], game.items[15846], game.cooldowns = nil, nil, nil, nil, {}
 	game.trainer.services = { { "Serpent Sting", "available", 22, "Rank 3" }, { "Aimed Shot", "available", 20, "(Rank 1)" },
 		{ "Scatter Shot", "available", 22, "" }, { "Volley", "unavailable", 40, "Rank 1" } }
 	game.fire("TRAINER_SHOW")
@@ -53,7 +57,7 @@ if arg[1] == "export" then
 	RXPFrame, RXPCData = nil, nil
 	game.dungeon = nil
 	game.player.xp, game.money = game.player.xp - 210, game.money - 55
-	game.secret = { name = true, class = true, xp = true, zone = true, rested = true, money = true, durability = true, bags = true, talents = true, quests = true, professions = true, items = true, recipes = true }
+	game.secret = { name = true, class = true, xp = true, zone = true, rested = true, money = true, durability = true, bags = true, talents = true, quests = true, professions = true, items = true, recipes = true, cooldowns = true }
 	export("hidden")
 	game.secret = {}
 	game.player.zone, game.player.subzone = ("é"):rep(40), ("é"):rep(40)
@@ -223,6 +227,34 @@ check("a changed RestedXP is no error", status():find("RestedXP step: unavailabl
 RXPFrame.activeSteps = { { index = 5, active = true, elements = { { text = game.secretValue() } } } }
 check("neither is a secret text", status():find("RestedXP step: none", 1, true) ~= nil and pcall(game.run, 3))
 RXPFrame = nil
+
+local function cooling() return table.concat({ status():match("hearthstone: [^\n]*"), status():match("cooldown: .*\n   dungeon") }, "\n") end
+check("the hearthstone is ready and no craft has a cooldown", status():find("hearthstone: Darkshire, ready\n   dungeon", 1, true) ~= nil)
+game.cooldowns[6948] = { game.now - 600, 3600 }
+check("a used hearthstone counts down (" .. cooling() .. ")", cooling():match("ready in (%d+) s") + 0 >= 2999 and cooling():match("ready in (%d+) s") + 0 <= 3001)
+local first, changes = ns.ReadCooldowns(game.player.name).hearthstone, 0
+game.run(20, function() if ns.ReadCooldowns(game.player.name).hearthstone ~= first then changes = changes + 1 end end)
+check("the moment it is ready doesn't jitter", changes == 0)
+game.cooldowns[6948] = { game.now + 2 ^ 32 / 1000 - 600, 3600 }
+check("nor does the game's clock starting over matter", math.abs(ns.ReadCooldowns(game.player.name).hearthstone - time() - 3000) <= 1)
+game.cooldowns[6948] = { game.now, 1.5 }
+check("the global cooldown doesn't count", status():find("hearthstone: Darkshire, ready\n", 1, true) ~= nil)
+game.recipes[17187] = true
+check("one transmute goes by its own name", status():find("cooldown: Transmute: Arcanite, ready\n", 1, true) ~= nil)
+game.recipes[17560], game.recipes[11479] = true, true
+check("several that share a cooldown count once", status():find("cooldown: Transmutes, ready\n   cooldown: Transmute: Iron to Gold, ready\n   dungeon", 1, true) ~= nil)
+game.cooldowns[17187] = { game.now, 169200 }
+status()
+game.secret = { cooldowns = true }
+check("hidden in combat, the last known moment holds", status():find("hearthstone: unavailable, ready\n   cooldown: Transmutes, ready in 1692", 1, true) ~= nil and pcall(game.run, 3))
+ns.ReadCooldowns("Somebody else")
+check("but not another character's", status():find("cooldown: Transmutes, unavailable", 1, true) ~= nil)
+game.secret = {}
+C_Spell, game.keep = nil, C_Spell
+C_Container.GetItemCooldown, game.keep2 = nil, C_Container.GetItemCooldown
+check("a client without these calls is fine", status():find("hearthstone: Darkshire, unavailable", 1, true) ~= nil and pcall(game.run, 3))
+C_Spell, C_Container.GetItemCooldown = game.keep, game.keep2
+game.recipes[17187], game.recipes[17560], game.recipes[11479], game.cooldowns = nil, nil, nil, {}
 
 local function run(expected, name)
 	game.run(1)

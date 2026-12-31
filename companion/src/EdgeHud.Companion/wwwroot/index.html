@@ -9,13 +9,14 @@
 	</head>
 	<body data-status="connecting">
 		<main id="hud" data-tab="overview">
-			<nav class="tabs" role="tablist" aria-label="Views">
+			<nav class="tabs" id="tabs" role="tablist" aria-label="Views">
 				<button class="tab" type="button" role="tab" data-tab="dungeon" id="dungeonTab" aria-selected="false" hidden>Dungeon</button>
 				<button class="tab" type="button" role="tab" data-tab="overview" aria-selected="true">Overview</button>
 				<button class="tab" type="button" role="tab" data-tab="quests" aria-selected="false">Quests<span class="tab-note" id="questsReady"></span></button>
 				<button class="tab" type="button" role="tab" data-tab="session" aria-selected="false">Session</button>
 				<button class="tab" type="button" role="tab" data-tab="guide" aria-selected="false">Guide</button>
 				<button class="tab" type="button" role="tab" data-tab="professions" aria-selected="false">Professions</button>
+				<button class="tab" type="button" role="tab" data-tab="characters" aria-selected="false">Characters</button>
 			</nav>
 
 			<div class="view overview">
@@ -50,6 +51,7 @@
 					<div><dt>Durability</dt><dd id="durability"></dd></div>
 					<div><dt>Talent points</dt><dd id="talents"></dd></div>
 					<div><dt>Class trainer</dt><dd id="trainer"></dd></div>
+					<div><dt>Hearthstone</dt><dd id="hearthstone"></dd></div>
 				</dl>
 
 				<section class="xp">
@@ -152,6 +154,23 @@
 					<div class="guide-list" id="professionSteps"></div>
 				</section>
 				<div class="empty" id="professionsEmpty"></div>
+			</div>
+
+			<div class="view characters">
+				<section class="card" id="characterNow">
+					<span class="label">Hearthstone</span>
+					<span class="home" id="home"></span>
+					<span class="home-ready" id="homeReady"></span>
+					<span class="label">Craft cooldowns</span>
+					<div class="crafts" id="crafts"></div>
+				</section>
+				<div class="character-grid" id="characterGrid"></div>
+				<div class="empty" id="charactersEmpty">Your other characters show here once you have played them</div>
+				<div class="pager" id="characterPager">
+					<button class="button" id="charactersUp" type="button" aria-label="Previous characters">&#9650;</button>
+					<span class="label" id="charactersPage"></span>
+					<button class="button" id="charactersDown" type="button" aria-label="More characters">&#9660;</button>
+				</div>
 			</div>
 		</main>
 

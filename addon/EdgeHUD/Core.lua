@@ -17,7 +17,7 @@ local EVENTS = {
 	PLAYER_UPDATE_RESTING = "character", ZONE_CHANGED = "character", ZONE_CHANGED_INDOORS = "character", ZONE_CHANGED_NEW_AREA = "character",
 	PLAYER_MONEY = "status", BAG_UPDATE_DELAYED = "bags", UPDATE_INVENTORY_DURABILITY = "status", PLAYER_EQUIPMENT_CHANGED = "status",
 	SKILL_LINES_CHANGED = "status", TRAIT_CONFIG_UPDATED = "status", TRAIT_TREE_CURRENCY_INFO_UPDATED = "status",
-	NEW_RECIPE_LEARNED = "crafting", LEARNED_SPELL_IN_SKILL_LINE = "crafting",
+	HEARTHSTONE_BOUND = "status", NEW_RECIPE_LEARNED = "crafting", LEARNED_SPELL_IN_SKILL_LINE = "crafting",
 	QUEST_LOG_UPDATE = "quests", QUEST_ACCEPTED = "quests", QUEST_REMOVED = "quests", QUEST_TURNED_IN = "quests",
 	TRAINER_SHOW = "trainer", TRAINER_UPDATE = "trainer", TRAINER_SERVICE_INFO_NAME_UPDATE = "trainer", TRAINER_CLOSED = "trainer",
 	PLAYER_REGEN_DISABLED = "dungeon", ENCOUNTER_START = "dungeon", ENCOUNTER_END = "dungeon", BOSS_KILL = "dungeon",
@@ -33,7 +33,7 @@ local stats = { paints = 0, changes = 0, slowest = 0, slowestRead = 0 }
 
 -- One message per thing, and one for each quest. A change only resends what changed. `order` is also the order of importance;
 -- the quests go between the two halves.
-local FIRST, LAST = { "character", "status", "run", "kills", "guide step", "trainer", "professions", "quest list" }, { "materials", "recipes" }
+local FIRST, LAST = { "character", "status", "run", "kills", "guide step", "trainer", "professions", "cooldowns", "quest list" }, { "materials", "recipes" }
 local messages, order = {}, {}
 local stale = {} -- parts to read again before the next paint
 local questKeys, name, level = {}, nil, nil
@@ -67,6 +67,11 @@ end
 
 local function professions()
 	local ok, found = pcall(ns.ReadProfessions)
+	return ok and found or nil
+end
+
+local function cooldowns()
+	local ok, found = pcall(ns.ReadCooldowns, name)
 	return ok and found or nil
 end
 
@@ -122,6 +127,7 @@ local function read()
 		local ok, spells = pcall(ns.TrainerSpells, level)
 		if ok and spells then put("trainer", P.TRAINER, P.EncodeTrainer(name, spells)) else messages.trainer = nil end
 		put("professions", P.PROFESSIONS, P.EncodeProfessions(name, professions()))
+		put("cooldowns", P.COOLDOWNS, P.EncodeCooldowns(name, cooldowns()))
 	end
 	if stale.crafting then
 		stale.crafting = nil
@@ -291,6 +297,10 @@ local commands = {
 		print("   materials: " .. (ok and materials and #materials .. " kinds" or "unavailable"))
 		local recipes = ns.ReadRecipes()
 		print(("   recipes: %s known, side: %s"):format(recipes and #recipes or "unavailable", ns.ReadSide() or "unavailable"))
+		local waits = cooldowns() or { crafts = {} }
+		local function wait(at) return not at and "unavailable" or at == 0 and "ready" or "ready in " .. at - time() .. " s" end
+		print(("   hearthstone: %s, %s"):format(waits.home or "unavailable", wait(waits.hearthstone)))
+		for _, craft in ipairs(waits.crafts) do print(("   cooldown: %s, %s"):format(craft.name, wait(craft.ready))) end
 		local run = ns.CurrentRun()
 		print("   dungeon: " .. (run and ("%s (%d), map %s, %s, %d XP, %d copper (at most %d at once), %d encounters and %d kinds of enemies killed"):format(run.name or "unavailable", run.id,
 			run.map or "unavailable", run.started and time() - run.started .. " s since the first pull" or "nothing pulled yet", run.xp, run.money, run.biggest or 0, #run.kills, #run.names) or "none"))

@@ -49,9 +49,9 @@ Use **Windowed** or **Windowed (Fullscreen)** in WoW.
 `/edgehud on`, `off`, `status`, `newrun` or `debug`. The strip is 396 x 9 pixels in the bottom-left corner. It
 also shows up in screenshots and streams, and has your character's name, realm, location, gold and quests in it.
 
-The HUD has five tabs: Overview, Quests, Session, Guide and Professions. Tapping them only changes the HUD.
+The HUD has six tabs: Overview, Quests, Session, Guide, Professions and Characters. Tapping them only changes the HUD.
 
-In a dungeon a sixth one, Dungeon, opens by itself and closes when you leave. It shows the bosses, crossed out once
+In a dungeon a seventh one, Dungeon, opens by itself and closes when you leave. It shows the bosses, crossed out once
 they are dead, your quests for that dungeon, the time since the first pull, and the XP and gold gained inside.
 
 ## How the numbers work
@@ -75,6 +75,11 @@ they are dead, your quests for that dungeon, the time since the first pull, and 
   another dungeon, after a reset, after half an hour outside, when a dead boss is alive again, or with `/edgehud newrun`.
   The clock stops when every boss that isn't rare or optional is dead.
 - **Gold gained in a dungeon** counts what comes in. Repairs and other spending don't lower it.
+- **Craft cooldowns** are transmutes, Mooncloth and the Salt Shaker. Transmutes that share a cooldown count as one.
+  The game can hide cooldowns in combat; the last known time stays until it shows them again.
+- **Your other characters** are shown as they were when you last played them with the companion running, so rested XP
+  gained since isn't in there. Cooldowns do count down. They are kept in `characters.json` next to the exe. Tap one twice to
+  remove it; it comes back when you play it.
 - **Unavailable** means the game didn't let the addon read that value.
 - **Not live** means nothing new arrived for 6 seconds: a loading screen, a minimized game, or a problem.
 

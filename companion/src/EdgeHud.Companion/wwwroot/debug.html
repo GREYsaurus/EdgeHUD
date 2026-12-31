@@ -35,6 +35,8 @@
 			<div><h2>Dungeon</h2><table id="dungeon"></table></div>
 			<div><h2>Materials</h2><table id="materials"></table></div>
 			<div><h2>Recipes</h2><table id="recipes"></table></div>
+			<div><h2>Cooldowns</h2><table id="cooldowns"></table></div>
+			<div><h2>Other characters</h2><table id="characters"></table></div>
 			<div><h2>Quests</h2><table id="quests"></table></div>
 		</div>
 		<script>
@@ -92,6 +94,10 @@
 						? materials.known.map(m => [`Item ${m.id}`, `${m.bags} in bags, ${m.bank} in bank`]) : [["None", ""]]);
 					const recipes = d.view.recipes;
 					fill("recipes", !recipes ? [["No data", ""]] : [["Side", recipes.side], ["Known", recipes.known && (recipes.known.join(", ") || "None")]]);
+					const cooldowns = d.view.cooldowns;
+					const when = at => at === null ? null : at * 1000 <= Date.now() ? "Ready" : `Ready ${new Date(at * 1000).toLocaleString()}`;
+					fill("cooldowns", !cooldowns ? [["No data", ""]] : [["Hearthstone to", cooldowns.home], ["Hearthstone", when(cooldowns.hearthstone)], ...cooldowns.crafts.map(c => [`${c.name} (${c.id})`, when(c.ready)])]);
+					fill("characters", d.characters.length ? d.characters.map(c => [c.key, `level ${c.level ?? "?"}, last seen ${new Date(c.lastSeen * 1000).toLocaleString()}`]) : [["None", ""]]);
 					const log = d.view.quests;
 					fill("quests", !log ? [["No data", ""]] : !log.known ? [["Quest log", null]] : [["In the log", log.total], ["XP ready to turn in", log.readyXp],
 						...log.known.map(q => [q.id, `${q.title}${q.ready ? " (ready)" : ""}${q.failed ? " (failed)" : ""}: ${q.objectives.map(o => o.text).join(", ") || "no objectives"}`])]);

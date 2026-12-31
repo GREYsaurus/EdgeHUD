@@ -35,6 +35,9 @@ public static class HudServer
         builder.Services.AddSingleton(new HudEngine(TimeProvider.System));
         builder.Services.AddSingleton(source);
         builder.Services.AddSingleton<CaptureLoop>();
+        // Before the capture, so what is on screen wins over the file. Made-up characters stay out of it.
+        if (source is not Simulator)
+            builder.Services.AddHostedService(s => new RosterFile(s.GetRequiredService<HudEngine>(), Path.Combine(AppContext.BaseDirectory, "characters.json")));
         builder.Services.AddHostedService(s => s.GetRequiredService<CaptureLoop>());
         builder.Services.Configure<HostOptions>(o => o.ShutdownTimeout = TimeSpan.FromSeconds(2));
 
@@ -63,6 +66,7 @@ public static class HudServer
         var engine = app.Services.GetRequiredService<HudEngine>();
         var loop = app.Services.GetRequiredService<CaptureLoop>();
         var simulator = source as Simulator;
+        if (simulator is not null) engine.LoadCharacters(Simulator.Others(DateTimeOffset.UtcNow));
 
         app.Map("/ws", async (HttpContext context) =>
         {
@@ -92,6 +96,7 @@ public static class HudServer
                 view,
                 advice = Advice(view, guides),
                 dungeon = Dungeon(view, dungeons),
+                characters = engine.OtherCharacters(),
                 stats = engine.Stats(),
                 capture = new { debug.Detail, debug.CapturesPerSecond, debug.CaptureMilliseconds },
                 image = debug.Image is { } i ? new { i.Width, i.Height, i.Bgra } : null,
@@ -177,7 +182,7 @@ public static class HudServer
                         await socket.SendAsync(JsonSerializer.SerializeToUtf8Bytes(new { mapOf = wing.Key, picture = await Picture(wing.Key) }, Json), WebSocketMessageType.Text, true, ended.Token);
                 // The age only matters once data is stale; leaving it out keeps unchanged messages identical.
                 if (view.Status != HudStatus.Stale) view = view with { AgeSeconds = null };
-                var message = JsonSerializer.SerializeToUtf8Bytes(new { simulated, view.Status, view.AgeSeconds, view.Character, view.Rates, view.Vitals, view.Quests, view.Professions, view.Materials, view.Recipes, view.Step, dungeon, advice = Advice(view, guides) }, Json);
+                var message = JsonSerializer.SerializeToUtf8Bytes(new { simulated, view.Status, view.AgeSeconds, view.Character, view.Rates, view.Vitals, view.Quests, view.Professions, view.Materials, view.Recipes, view.Step, view.Cooldowns, characters = engine.OtherCharacters(), dungeon, advice = Advice(view, guides) }, Json);
                 // At least once a second, so the page can tell a quiet moment from a dead connection.
                 if (++ticksSinceSend < 4 && message.AsSpan().SequenceEqual(last)) continue;
                 await socket.SendAsync(message, WebSocketMessageType.Text, true, ended.Token);
@@ -199,7 +204,10 @@ public static class HudServer
             {
                 var received = await socket.ReceiveAsync(buffer, ended.Token);
                 if (received.MessageType == WebSocketMessageType.Close) break;
-                if (received.EndOfMessage && buffer.AsSpan(0, received.Count).SequenceEqual("resetSession"u8)) engine.ResetSession();
+                if (!received.EndOfMessage) continue;
+                var command = Encoding.UTF8.GetString(buffer, 0, received.Count);
+                if (command == "resetSession") engine.ResetSession();
+                else if (command.StartsWith("forget:", StringComparison.Ordinal)) engine.ForgetCharacter(command["forget:".Length..]);
             }
         }
         catch (Exception e) when (e is OperationCanceledException or WebSocketException) { }

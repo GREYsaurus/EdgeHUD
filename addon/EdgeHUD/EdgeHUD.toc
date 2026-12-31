@@ -2,7 +2,7 @@
 ## Title: EdgeHUD
 ## Notes: Shows your level, XP, quests and supplies on a second display through a small pixel strip. Needs the EdgeHUD companion app.
 ## Author: GREYsaurus
-## Version: 0.8.0
+## Version: 0.9.0
 ## IconTexture: Interface\Icons\INV_Misc_PocketWatch_01
 ## SavedVariables: EdgeHUDDB
 ## SavedVariablesPerCharacter: EdgeHUDCharDB
@@ -13,6 +13,7 @@ State.lua
 Trainer.lua
 Materials.lua
 Recipes.lua
+Cooldowns.lua
 Dungeon.lua
 GuideStep.lua
 Strip.lua

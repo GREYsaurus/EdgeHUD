@@ -27,7 +27,7 @@ Cells 8 to 395 carry 1164 bits, most significant bit first: 145 frame bytes, 4 b
 |---|---|---|
 | 0 | 1 | Format version, `1` |
 | 1 | 1 | Sequence number. Goes up by one, wrapping at 255, on every paint, heartbeats included |
-| 2 | 1 | Message type. `1` = character, `2` = status, `3` = quest, `4` = quest list, `5` = trainer, `6` = professions, `7` = materials, `8` = recipes, `9` = dungeon run, `10` = kills, `11` = guide step. Unknown types are ignored |
+| 2 | 1 | Message type. `1` = character, `2` = status, `3` = quest, `4` = quest list, `5` = trainer, `6` = professions, `7` = materials, `8` = recipes, `9` = dungeon run, `10` = kills, `11` = guide step, `12` = cooldowns. Unknown types are ignored |
 | 3 | 1 | Message id. All pages of a message share it |
 | 4 | 1 | Page index, from 0 |
 | 5 | 1 | Page count, 1 to 32 |
@@ -178,12 +178,23 @@ What the RestedXP addon shows. Only field 1 is there without it or without a gui
 | 3 | A step, repeated, the one you are on first: number (u16), flags (u8, `1` goes on besides that one), title or nothing (text) | |
 | 4 | A line of the step before it, repeated: flags (u8, `1` done, `2` only information), text cut at 160 bytes | |
 
+### Cooldowns (12)
+
+Times are in seconds since 1970, or `0` when it is ready now. The companion runs the clock.
+
+| Id | Field | Type |
+|---|---|---|
+| 1 | Character name, as in Status | text |
+| 2 | Where the hearthstone goes | text |
+| 3 | When the hearthstone is ready | u32 |
+| 4 | A craft with a long cooldown that the character knows, repeated: spell or item id (u32), when it is ready (u32, `1` when hidden), name (text) | |
+
 ## Timing
 
 - At most one paint every 0.25 seconds.
 - A paint happens when the data changed, plus a heartbeat every 2 seconds. The heartbeat repeats the
   character and two of the other messages in turn, so a companion that starts later catches up.
-- Character goes first, then status, the dungeon run, the guide step, the trainer's spells, professions, quests, materials and recipes.
+- Character goes first, then status, the dungeon run, the guide step, the trainer's spells, professions, cooldowns, quests, materials and recipes.
 - RestedXP tells nobody when its step changes, so the addon looks twice a second.
 - The companion treats data as stale when the sequence number hasn't moved for 6 seconds.
 

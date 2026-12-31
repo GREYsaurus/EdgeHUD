@@ -17,7 +17,7 @@ public static class Protocol
     public const int MaxPages = 32, MaxTextBytes = 48, MaxObjectiveBytes = 80, MaxLineBytes = 160, MaxQuests = 60;
 
     public const byte Version = 1;
-    public const byte CharacterMessage = 1, StatusMessage = 2, QuestMessage = 3, QuestListMessage = 4, TrainerMessage = 5, ProfessionsMessage = 6, MaterialsMessage = 7, RecipesMessage = 8, RunMessage = 9, KillsMessage = 10, StepMessage = 11;
+    public const byte CharacterMessage = 1, StatusMessage = 2, QuestMessage = 3, QuestListMessage = 4, TrainerMessage = 5, ProfessionsMessage = 6, MaterialsMessage = 7, RecipesMessage = 8, RunMessage = 9, KillsMessage = 10, StepMessage = 11, CooldownsMessage = 12;
 
     /// <summary>Black, white, red, green, blue, cyan, magenta, yellow. Bit 2 is red, bit 0 is blue.</summary>
     public static ReadOnlySpan<byte> References => [0b000, 0b111, 0b100, 0b010, 0b001, 0b011, 0b101, 0b110];
@@ -454,6 +454,35 @@ public static class Protocol
         return new StepSnapshot(owner, guide, steps);
     }
 
+    public static byte[] EncodeCooldowns(CooldownsSnapshot cooldowns)
+    {
+        var w = new FieldWriter();
+        w.Text(1, cooldowns.Owner);
+        w.Text(2, cooldowns.Home);
+        w.U32(3, cooldowns.Hearthstone);
+        foreach (var c in cooldowns.Crafts ?? [])
+            w.Raw(4, [.. FieldWriter.BigEndian((uint)c.Id), .. FieldWriter.BigEndian((uint)(c.Ready ?? 1)), .. FieldWriter.Cut(c.Name, MaxTextBytes)]);
+        return w.Bytes;
+    }
+
+    /// <summary>Null when the field list itself is malformed.</summary>
+    public static CooldownsSnapshot? DecodeCooldowns(ReadOnlySpan<byte> payload)
+    {
+        if (ReadFields(payload) is not { } fields) return null;
+        string? owner = null, home = null;
+        long? hearthstone = null;
+        var crafts = new List<Craft>();
+        foreach (var (id, value) in fields)
+            switch (id)
+            {
+                case 1: owner = Text(value); break;
+                case 2: home = Text(value); break;
+                case 3 when value.Length == 4: hearthstone = U32(value); break;
+                case 4 when value.Length > 8: crafts.Add(new Craft(U32(value[..4]), Text(value[8..]), U32(value[4..8]) is var ready && ready == 1 ? null : ready)); break;
+            }
+        return new CooldownsSnapshot(owner, home, hearthstone, crafts);
+    }
+
     public static byte[] EncodeQuestList(QuestListSnapshot list)
     {
         var w = new FieldWriter();
@@ -583,6 +612,14 @@ public sealed record GuideStep(int Index, string? Title, bool Meanwhile, IReadOn
 
 /// <summary>What the RestedXP addon shows. No steps without it or without a guide in it.</summary>
 public sealed record StepSnapshot(string? Owner, string? Guide, IReadOnlyList<GuideStep> Steps);
+
+/// <param name="Ready">When it can be used again, in seconds since 1970, or 0 for now. Null while the game hides it.</param>
+public sealed record Craft(long Id, string Name, long? Ready);
+
+/// <param name="Home">Where the hearthstone goes.</param>
+/// <param name="Hearthstone">When it is ready, as in <see cref="Craft"/>.</param>
+/// <param name="Crafts">The ones with a long cooldown that this character knows.</param>
+public sealed record CooldownsSnapshot(string? Owner, string? Home, long? Hearthstone, IReadOnlyList<Craft>? Crafts);
 
 /// <summary>Which quests are in the log, in order. Null ids mean the log could not be read.</summary>
 public sealed record QuestListSnapshot(string? Owner, IReadOnlyList<uint>? Ids);

@@ -54,10 +54,13 @@ html, body {
 .tab { flex: 1; }
 .tab[aria-selected="true"] { background: var(--panel-pressed); border-color: var(--rested-text); color: var(--text); font-weight: 600; }
 .tab-note { display: block; font-size: calc(32 * var(--u)); font-weight: 400; color: var(--good); }
-.tab-note:empty, .tab[hidden] { display: none; }
+.tabs.crowded { gap: calc(12 * var(--u)); }
+.tabs.crowded .tab { font-size: calc(38 * var(--u)); padding: 0; }
+.tabs.crowded .tab-note { display: inline; margin-left: calc(10 * var(--u)); font-size: calc(27 * var(--u)); }
+.tab-note:empty, .tabs.crowded .tab-note:empty, .tab[hidden] { display: none; }
 
 .view { display: none; min-width: 0; min-height: 0; gap: calc(24 * var(--u)); }
-#hud[data-tab="overview"] .overview, #hud[data-tab="dungeon"] .dungeon, #hud[data-tab="quests"] .quests, #hud[data-tab="session"] .session, #hud[data-tab="guide"] .guide, #hud[data-tab="professions"] .professions { display: grid; }
+#hud[data-tab="overview"] .overview, #hud[data-tab="dungeon"] .dungeon, #hud[data-tab="quests"] .quests, #hud[data-tab="session"] .session, #hud[data-tab="guide"] .guide, #hud[data-tab="professions"] .professions, #hud[data-tab="characters"] .characters { display: grid; }
 .overview { grid-template: 1fr calc(200 * var(--u)) / calc(740 * var(--u)) 1fr 1fr calc(520 * var(--u)); }
 
 .label { font-size: calc(36 * var(--u)); color: var(--quiet); }
@@ -137,7 +140,7 @@ button:focus-visible { outline: calc(5 * var(--u)) solid var(--rested-text); out
 .pager .button { width: 100%; height: calc(230 * var(--u)); color: var(--text); }
 .pager .button:disabled { opacity: .3; }
 .pager .label { white-space: nowrap; }
-.pager[hidden], .quest-grid[hidden], .empty[hidden] { display: none; }
+.pager[hidden], .quest-grid[hidden], .character-grid[hidden], .empty[hidden] { display: none; }
 
 .dungeon { grid-template: minmax(0, 1fr) / calc(410 * var(--u)) calc(510 * var(--u)) minmax(0, 1fr) auto; gap: calc(20 * var(--u)); }
 .dungeon .card { min-height: 0; overflow: hidden; padding: calc(22 * var(--u)) calc(26 * var(--u)); }
@@ -228,6 +231,30 @@ button:focus-visible { outline: calc(5 * var(--u)) solid var(--rested-text); out
 .rank { align-self: stretch; margin-top: auto; padding-top: calc(10 * var(--u)); color: var(--quiet); font-size: calc(34 * var(--u)); }
 .rank.attention { color: var(--warn); font-weight: 600; }
 .profession-list[hidden], .professions .card[hidden] { display: none; }
+
+.characters { grid-template: minmax(0, 1fr) / calc(600 * var(--u)) minmax(0, 1fr) auto; gap: calc(20 * var(--u)); }
+.characters > .card { min-height: 0; overflow: hidden; }
+.characters .empty { grid-column: 2 / -1; font-size: calc(48 * var(--u)); }
+.home { font-size: calc(58 * var(--u)); line-height: 1.1; font-weight: 600; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; flex: none; }
+.home-ready { font-size: calc(42 * var(--u)); color: var(--quiet); margin: calc(4 * var(--u)) 0 calc(36 * var(--u)); }
+.crafts { align-self: stretch; font-size: calc(38 * var(--u)); line-height: 1.2; }
+.craft { display: flex; justify-content: space-between; gap: calc(20 * var(--u)); padding: calc(7 * var(--u)) 0; }
+.craft-name { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tight .home { font-size: calc(44 * var(--u)); }
+.tight .home-ready { margin-bottom: calc(20 * var(--u)); }
+.tight .crafts { font-size: calc(34 * var(--u)); }
+.craft-ready { flex: none; font-weight: 600; }
+.home-ready.ready, .craft-ready.ready { color: var(--good); }
+.character-grid { display: grid; grid-template: repeat(2, minmax(0, 1fr)) / repeat(3, minmax(0, 1fr)); gap: calc(20 * var(--u)); min-width: 0; min-height: 0; }
+.character { --class: var(--text); display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; padding: calc(10 * var(--u)) calc(24 * var(--u)); border: 0; border-left: calc(8 * var(--u)) solid var(--class); border-radius: calc(14 * var(--u)); background: var(--panel); color: var(--quiet); font: inherit; font-size: calc(32 * var(--u)); line-height: 1.22; text-align: left; }
+.character > div { flex: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.character-name { font-size: calc(42 * var(--u)); font-weight: 600; color: var(--class); }
+.character > .character-main { color: var(--text); }
+.character > .character-skills { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.character > .character-crafts { color: var(--good); }
+.character > .character-seen { margin-top: auto; font-size: calc(28 * var(--u)); }
+.character.armed { border-color: var(--warn); }
+.character.armed > .character-seen { color: var(--warn); font-weight: 600; }
 
 .xp { grid-column: 1 / -1; display: flex; flex-direction: column; gap: calc(12 * var(--u)); }
 .xp-text { display: flex; align-items: baseline; gap: calc(36 * var(--u)); font-size: calc(48 * var(--u)); white-space: nowrap; }

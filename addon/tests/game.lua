@@ -164,6 +164,24 @@ C_SpellBook = { IsSpellKnown = function(id)
 end }
 function UnitFactionGroup() return game.secret.recipes and secretValue or game.side end
 
+-- Cooldowns by item or spell id: { start, duration }. The transmutes 17187 and 17560 share one.
+game.home, game.cooldowns = "Darkshire", {}
+local function cooldown(id) local c = game.cooldowns[id] or { 0, 0 } return c[1], c[2] end
+function GetBindLocation() return game.secret.cooldowns and secretValue or game.home end
+C_Container.GetItemCooldown = function(id)
+	if game.secret.items then return secretValue, secretValue, 1 end
+	local start, duration = cooldown(id)
+	return start, duration, 1
+end
+C_Spell = {
+	GetSpellName = function(id) return ({ [18560] = "Mooncloth", [17187] = "Transmute: Arcanite", [11479] = "Transmute: Iron to Gold" })[id] end,
+	GetSpellCooldown = function(id)
+		if game.secret.cooldowns then return { startTime = secretValue, duration = secretValue, isEnabled = true, isActive = true } end
+		local start, duration = cooldown(id)
+		return { startTime = start, duration = duration, isEnabled = true, isActive = duration > 0 }
+	end,
+}
+
 -- By slot: name, skill, maximum, id. The second primary one isn't learned.
 game.professions = { [3] = { "Skinning", 110, 150, 393 }, [7] = { "Köche", 75, 75, 185 }, [8] = { "Fishing", 1, 75, 356 } }
 function GetProfessions() if game.professions[3] then return 3, nil, nil, 8, 7 end end
