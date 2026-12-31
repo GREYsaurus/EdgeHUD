@@ -10,16 +10,20 @@ local function widget()
 		if method == "SetShown" then return function(self, shown) self.shown = shown end end
 		if method == "IsShown" then return function(self) return self.shown end end
 		if method == "SetScale" then return function(self, scale) self.scale = scale end end
-		if method == "SetColorTexture" then return function(self, r, g, b)
-			self.color = r * 4 + g * 2 + b
-			game.colorChanges = (game.colorChanges or 0) + 1
-		end end
-		if method == "CreateTexture" then return function(self)
-			local texture = widget()
-			if not rawget(self, "textures") then self.textures = {} end
-			self.textures[#self.textures + 1] = texture
-			return texture
-		end end
+		if method == "SetColorTexture" then
+			return function(self, r, g, b)
+				self.color = r * 4 + g * 2 + b
+				game.colorChanges = (game.colorChanges or 0) + 1
+			end
+		end
+		if method == "CreateTexture" then
+			return function(self)
+				local texture = widget()
+				if not rawget(self, "textures") then self.textures = {} end
+				self.textures[#self.textures + 1] = texture
+				return texture
+			end
+		end
 		return function() end
 	end })
 end
@@ -56,7 +60,8 @@ function game.run(seconds, watch)
 		game.timers = {}
 		for _, t in ipairs(due) do
 			if t.cancelled then -- dropped
-			elseif t.at > game.now + 1e-9 then game.timers[#game.timers + 1] = t
+			elseif t.at > game.now + 1e-9 then
+				game.timers[#game.timers + 1] = t
 			else
 				t.fn()
 				if t.every and not t.cancelled then
@@ -83,7 +88,10 @@ local function refuse() error("operation on a secret value") end
 local secretMeta = { __eq = refuse, __lt = refuse, __le = refuse, __add = refuse, __sub = refuse, __concat = refuse, __index = refuse, __tostring = refuse, __len = refuse }
 local secretValue = setmetatable({}, secretMeta)
 function issecretvalue(value) return rawequal(value, secretValue) end
-local function get(field) if game.secret[field] then return secretValue end return game.player[field] end
+local function get(field)
+	if game.secret[field] then return secretValue end
+	return game.player[field]
+end
 
 function UnitName() return get("name") end
 function GetRealmName() return get("realm") end
@@ -105,7 +113,10 @@ function GetInventoryItemDurability(slot)
 end
 NUM_BAG_SLOTS = 4
 C_Container = {
-	GetContainerNumFreeSlots = function(bag) if game.secret.bags then return secretValue, secretValue end return game.bags[bag][1], game.bags[bag][3] end,
+	GetContainerNumFreeSlots = function(bag)
+		if game.secret.bags then return secretValue, secretValue end
+		return game.bags[bag][1], game.bags[bag][3]
+	end,
 	GetContainerNumSlots = function(bag) return game.bags[bag][2] end,
 }
 C_ClassTalents = { HasUnspentTalentPoints = function()
@@ -122,7 +133,11 @@ game.log = {
 	{ 59, "The Missing Diplomat", 28, { { "Escort Bridges to safety", 0, 1 } }, false, true },
 }
 game.logReads = 0
-local function quest(id) for _, q in ipairs(game.log) do if q[1] == id then return q end end end
+local function quest(id)
+	for _, q in ipairs(game.log) do
+		if q[1] == id then return q end
+	end
+end
 C_QuestLog = {
 	GetNumQuestLogEntries = function()
 		game.logReads = game.logReads + 1
@@ -145,7 +160,10 @@ C_QuestLog = {
 }
 
 game.questXp = { [56] = 1500, [57] = 1350, [58] = 90, [59] = 2000 }
-function GetQuestLogRewardXP(id) if game.secret.quests then return secretValue end return game.questXp[id] end
+function GetQuestLogRewardXP(id)
+	if game.secret.quests then return secretValue end
+	return game.questXp[id]
+end
 
 -- By item id: in the bags, in the bank, in the account bank.
 game.items = { [2318] = { 40, 15, 5 }, [2589] = { 0, 70000, 0 }, [4289] = { 3, 0, 0 }, [6948] = { 1, 0, 0 } }
@@ -166,7 +184,10 @@ function UnitFactionGroup() return game.secret.recipes and secretValue or game.s
 
 -- Cooldowns by item or spell id: { start, duration }. The transmutes 17187 and 17560 share one.
 game.home, game.cooldowns = "Darkshire", {}
-local function cooldown(id) local c = game.cooldowns[id] or { 0, 0 } return c[1], c[2] end
+local function cooldown(id)
+	local c = game.cooldowns[id] or { 0, 0 }
+	return c[1], c[2]
+end
 function GetBindLocation() return game.secret.cooldowns and secretValue or game.home end
 C_Container.GetItemCooldown = function(id)
 	if game.secret.items then return secretValue, secretValue, 1 end
@@ -184,7 +205,9 @@ C_Spell = {
 
 -- By slot: name, skill, maximum, id. The second primary one isn't learned.
 game.professions = { [3] = { "Skinning", 110, 150, 393 }, [7] = { "Köche", 75, 75, 185 }, [8] = { "Fishing", 1, 75, 356 } }
-function GetProfessions() if game.professions[3] then return 3, nil, nil, 8, 7 end end
+function GetProfessions()
+	if game.professions[3] then return 3, nil, nil, 8, 7 end
+end
 function GetProfessionInfo(slot)
 	local p = game.professions[slot]
 	if game.secret.professions then return p[1], 134400, secretValue, secretValue, 1, 0, p[4], 0 end
@@ -197,11 +220,16 @@ C_Trainer = { GetTrainerType = function() return game.trainer.kind end }
 function GetTrainerServiceTypeFilter(filter) return game.trainer.filters[filter] end
 local function services()
 	local out = {}
-	for _, s in ipairs(game.trainer.services) do if game.trainer.filters[s[2]] then out[#out + 1] = s end end
+	for _, s in ipairs(game.trainer.services) do
+		if game.trainer.filters[s[2]] then out[#out + 1] = s end
+	end
 	return out
 end
 function GetNumTrainerServices() return #services() end
-function GetTrainerServiceInfo(i) local s = services()[i] return s[1], s[2], 134400, s[3], s[4], "Survival" end
+function GetTrainerServiceInfo(i)
+	local s = services()[i]
+	return s[1], s[2], 134400, s[3], s[4], "Survival"
+end
 
 -- Outside unless game.dungeon is { name, id, map }.
 COMBATLOG_XPGAIN_FIRSTPERSON, UNITDIESOTHER, INSTANCE_RESET_SUCCESS = "%s dies, you gain %d experience.", "%s dies.", "%s has been reset."

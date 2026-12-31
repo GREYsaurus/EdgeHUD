@@ -6,7 +6,7 @@ namespace EdgeHud.Companion.Capture;
 
 public sealed record CaptureDebug(string Detail, double CapturesPerSecond, double CaptureMilliseconds, PixelImage? Image);
 
-/// <summary>Reads the strip ten times a second: more than twice for every frame the addon can paint.</summary>
+// Reads the strip ten times a second: more than twice for every frame the addon can paint
 public sealed class CaptureLoop(IStripSource source, HudEngine engine) : BackgroundService
 {
     private static readonly TimeSpan Interval = TimeSpan.FromMilliseconds(100);

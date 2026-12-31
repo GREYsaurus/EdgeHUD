@@ -2,19 +2,25 @@ using System.Text.RegularExpressions;
 
 namespace EdgeHud.Core;
 
-/// <summary>Which of the trainer's spells the guide says to buy.</summary>
-/// <param name="Spells">Null while the trainer's list is unknown.</param>
-/// <param name="NextLevel">The next level at which the guide has something to buy.</param>
+// Which of the trainer's spells the guide says to buy
+// Spells: Null while the trainer's list is unknown
+// NextLevel: The next level at which the guide has something to buy
 public sealed partial record TrainerAdvice(IReadOnlyList<TrainerSpell>? Spells, int? NextLevel)
 {
-    /// <summary>Null without a guide, which leaves the trainer's own count.</summary>
+    // Null without a guide, which leaves the trainer's own count
     public static TrainerAdvice? For(ClassGuide? guide, int? level, IReadOnlyList<TrainerSpell>? trainer)
     {
         if (guide?.Training is not { Count: > 0 } training || level is not { } now) return null;
-        var wanted = training.Where(t => t.Level <= now).SelectMany(Parse).ToList();
-        return new TrainerAdvice(
-            trainer is null ? null : [.. trainer.Where(s => wanted.Any(w => w.Matches(s, wanted)))],
-            training.Where(t => t.Level > now && !string.IsNullOrWhiteSpace(t.Buy)).Select(t => (int?)t.Level).Min());
+        var wanted = new List<Wanted>();
+        int? nextLevel = null;
+        foreach (var row in training)
+        {
+            if (row.Level <= now) wanted.AddRange(Parse(row));
+            else if (!string.IsNullOrWhiteSpace(row.Buy) && (nextLevel is null || row.Level < nextLevel)) nextLevel = row.Level;
+        }
+        if (trainer is null) return new TrainerAdvice(null, nextLevel);
+        var toBuy = trainer.Where(s => wanted.Any(w => w.Matches(s, wanted))).ToList();
+        return new TrainerAdvice(toBuy, nextLevel);
     }
 
     private enum Kind { Spell, NewRank, Teleport, AnythingBought }
@@ -40,10 +46,8 @@ public sealed partial record TrainerAdvice(IReadOnlyList<TrainerSpell>? Spells, 
         };
     }
 
-    /// <summary>
-    /// Guides are written for people: "Fear 2, Shadow Bolt 3–5 (for procs). Class quest: Imp". Quest rewards
-    /// stay in the list, because the trainer never offers them.
-    /// </summary>
+    // Guides are written for people: "Fear 2, Shadow Bolt 3–5 (for procs). Class quest: Imp". Quest rewards
+    // stay in the list, because the trainer never offers them
     private static IEnumerable<Wanted> Parse(GuideTraining row)
     {
         foreach (var piece in Separators().Split(Brackets().Replace(row.Buy ?? "", "")))

@@ -125,7 +125,9 @@
 
 		const atCap = c.xpMax === 0 || (known(c.level) && c.level === c.levelCap);
 		const hasXp = known(c.xp) && c.xpMax > 0 && !atCap;
-		const share = hasXp ? Math.min(1, c.xp / c.xpMax) : atCap ? 1 : 0;
+		let share = 0;
+		if (hasXp) share = Math.min(1, c.xp / c.xpMax);
+		else if (atCap) share = 1;
 		// Where the bar would be after turning in every finished quest. Rested XP then starts from there.
 		const afterQuests = hasXp && questXp > 0 ? (c.xp + questXp) / c.xpMax : share;
 		const restedShare = hasXp && known(c.rested) ? Math.min(1, afterQuests + c.rested / c.xpMax) : 0;
@@ -133,9 +135,16 @@
 		$("questXp").textContent = afterQuests > share ? `+${amount(questXp)} from quests (${Math.floor(afterQuests * 100)}%)` : "";
 		$("barXp").style.transform = `scaleX(${share})`;
 		$("barRested").style.transform = `scaleX(${restedShare})`;
-		$("percent").textContent = hasXp ? `${Math.floor(share * 100)}%` : atCap ? "Level cap reached" : "XP unavailable";
+		let percentText = "XP unavailable";
+		if (hasXp) percentText = `${Math.floor(share * 100)}%`;
+		else if (atCap) percentText = "Level cap reached";
+		$("percent").textContent = percentText;
 		$("xpAmount").textContent = hasXp ? `${amount(c.xp)} / ${amount(c.xpMax)} XP` : "";
-		$("rested").textContent = atCap ? "" : !known(c.rested) ? "Rested XP unavailable" : c.rested > 0 ? `${amount(c.rested)} rested` : "No rested XP";
+		let restedText = "No rested XP";
+		if (atCap) restedText = "";
+		else if (!known(c.rested)) restedText = "Rested XP unavailable";
+		else if (c.rested > 0) restedText = `${amount(c.rested)} rested`;
+		$("rested").textContent = restedText;
 
 		if (atCap) set("timeToLevel", "Done");
 		else if (!hasXp) set("timeToLevel", null);
@@ -146,13 +155,22 @@
 		const session = rates && rates.sessionPerHour;
 		const [main, other, otherName] = paceMode === "recent" ? [recent, session, "Session"] : [session, recent, "Last 15 min"];
 		$("paceLabel").textContent = paceMode === "recent" ? "XP/hour, last 15 min" : "XP/hour, session";
-		set("pace", !rates || (!hasXp && !atCap) ? null : known(main) ? amount(main) : "–");
-		$("paceOther").textContent = known(other) ? `${otherName}: ${amount(other)}` : rates ? "Needs a minute of play" : "";
+		if (!rates || (!hasXp && !atCap)) set("pace", null);
+		else set("pace", known(main) ? amount(main) : "–");
+		let otherText = "";
+		if (known(other)) otherText = `${otherName}: ${amount(other)}`;
+		else if (rates) otherText = "Needs a minute of play";
+		$("paceOther").textContent = otherText;
 
 		set("sessionXp", rates ? amount(rates.sessionXp) : null);
 		$("sessionTime").textContent = rates ? `in ${seconds(rates.sessionTime) < 60 ? "under a minute" : duration(seconds(rates.sessionTime))}` : "";
-		set("sessionPace", !rates ? null : known(session) ? amount(session) : "–");
-		set("recentPace", !rates ? null : known(recent) ? amount(recent) : "–");
+		if (rates) {
+			set("sessionPace", known(session) ? amount(session) : "–");
+			set("recentPace", known(recent) ? amount(recent) : "–");
+		} else {
+			set("sessionPace", null);
+			set("recentPace", null);
+		}
 		const earned = rates && rates.sessionMoney;
 		$("sessionMoneyLabel").textContent = earned < 0 ? "Gold spent" : "Gold gained";
 		set("sessionMoney", known(earned) ? coins(Math.abs(earned)) : null);
@@ -163,7 +181,8 @@
 		if (s.trainerVisited === false) return "Visit once";
 		if (!known(s.trainerReady)) return null;
 		// With a guide only the spells it says to buy count. Their names can arrive a moment later.
-		const ready = !advice || !s.trainerReady ? s.trainerReady : advice.spells ? advice.spells.length : null;
+		let ready = s.trainerReady;
+		if (advice && ready) ready = advice.spells ? advice.spells.length : null;
 		if (ready === null) return "–";
 		if (ready) return `${ready} to learn`;
 		const next = advice ? advice.nextLevel : s.trainerNextLevel;
@@ -177,10 +196,16 @@
 		}
 		const s = v || {};
 		row("money", known(s.money) ? coins(s.money) : null, false);
-		row("bags", known(s.freeSlots) ? known(s.totalSlots) ? `${s.freeSlots} of ${s.totalSlots}` : s.freeSlots : null, s.freeSlots <= 3 && known(s.freeSlots));
-		row("durability", s.brokenItems > 0 ? `${s.brokenItems} broken` : known(s.lowestDurability) ? `${s.lowestDurability}%` : null,
-			s.brokenItems > 0 || (known(s.lowestDurability) && s.lowestDurability <= 25));
-		row("talents", known(s.talentPoints) ? s.talentPoints ? `${s.talentPoints} to spend` : "All spent" : null, s.talentPoints > 0);
+		let bags = null;
+		if (known(s.freeSlots)) bags = known(s.totalSlots) ? `${s.freeSlots} of ${s.totalSlots}` : s.freeSlots;
+		row("bags", bags, s.freeSlots <= 3 && known(s.freeSlots));
+		let durability = null;
+		if (s.brokenItems > 0) durability = `${s.brokenItems} broken`;
+		else if (known(s.lowestDurability)) durability = `${s.lowestDurability}%`;
+		row("durability", durability, s.brokenItems > 0 || (known(s.lowestDurability) && s.lowestDurability <= 25));
+		let talents = null;
+		if (known(s.talentPoints)) talents = s.talentPoints ? `${s.talentPoints} to spend` : "All spent";
+		row("talents", talents, s.talentPoints > 0);
 		const trainer = trainerText(s, advice);
 		row("trainer", trainer, /to learn$/.test(trainer));
 		set("hearthstone", cooldowns ? readyText(cooldowns.hearthstone) : "–");
@@ -194,7 +219,10 @@
 	}
 
 	function questCard(q) {
-		const card = element(`quest${q.failed ? " failed" : q.ready ? " ready" : ""}`, "");
+		let state = "";
+		if (q.failed) state = " failed";
+		else if (q.ready) state = " ready";
+		const card = element(`quest${state}`, "");
 		card.append(element("quest-title", `${known(q.level) ? `[${q.level}] ` : ""}${known(q.title) ? q.title : "Unavailable"}`));
 		if (q.failed) card.append(element("quest-state", "Failed"));
 		else if (q.ready) card.append(element("quest-state", "Ready to turn in"));
@@ -205,7 +233,10 @@
 		const shown = objectives.length > room ? objectives.slice(0, room - 1) : objectives;
 		for (const o of shown) {
 			const line = element(`objective${o.finished ? " finished" : ""}`, o.text);
-			line.style.setProperty("--share", o.finished ? 1 : o.needed ? Math.min(1, o.done / o.needed) : 0);
+			let share = 0;
+			if (o.finished) share = 1;
+			else if (o.needed) share = Math.min(1, o.done / o.needed);
+			line.style.setProperty("--share", share);
 			card.append(line);
 		}
 		if (shown.length < objectives.length) card.append(element("quest-state", `${objectives.length - shown.length} more`));
@@ -224,10 +255,19 @@
 		const main = steps.find(s => !s.meanwhile);
 		$("guideStepLabel").textContent = ["RestedXP", step.guide, main && !main.title && `step ${main.index}`].filter(Boolean).join(", ");
 		const list = $("stepLines");
-		list.replaceChildren(...steps.flatMap(s => [
-			...(s.meanwhile ? [element("step-heading", s.title || "Meanwhile")] : s.title ? [element("step-heading", s.title)] : []),
-			...s.lines.map(l => element(`step-line${l.info ? " info" : l.done ? " done" : ""}${s.meanwhile ? " besides" : ""}`, l.text)),
-		]));
+		const rows = [];
+		for (const s of steps) {
+			if (s.meanwhile) rows.push(element("step-heading", s.title || "Meanwhile"));
+			else if (s.title) rows.push(element("step-heading", s.title));
+			for (const l of s.lines) {
+				let className = "step-line";
+				if (l.info) className += " info";
+				else if (l.done) className += " done";
+				if (s.meanwhile) className += " besides";
+				rows.push(element(className, l.text));
+			}
+		}
+		list.replaceChildren(...rows);
 		fit(list);
 		if (list.scrollHeight <= list.clientHeight) return;
 		const more = element("step-heading", "More in the game");
@@ -246,8 +286,11 @@
 
 		$("questGrid").hidden = !sorted.length;
 		$("questsEmpty").hidden = sorted.length > 0;
-		$("questsEmpty").textContent = !log ? "Waiting for the quest log" : !log.known ? "Quest log unavailable"
-			: log.total ? "Reading the quest log" : "No quests in your log";
+		let emptyText = "No quests in your log";
+		if (!log) emptyText = "Waiting for the quest log";
+		else if (!log.known) emptyText = "Quest log unavailable";
+		else if (log.total) emptyText = "Reading the quest log";
+		$("questsEmpty").textContent = emptyText;
 		$("pager").hidden = pages === 1;
 		$("pageText").textContent = `${questPage + 1} of ${pages}`;
 		$("pageUp").disabled = questPage === 0;
@@ -286,11 +329,16 @@
 	function talentEntry(level, unspent) {
 		const [from, to] = earlyTalents ? ["from", "to"] : ["laterFrom", "laterTo"];
 		const next = level + 1 - (unspent || 0);
-		const talent = (guide.talents || []).filter(t => t[to] >= next).sort((a, b) => a[from] - b[from])[0];
+		const open = (guide.talents || []).filter(t => t[to] >= next);
+		open.sort((a, b) => a[from] - b[from]);
+		const talent = open[0];
 		if (!talent) return entry(true, "", "All talents are placed");
 		const at = Math.max(next, talent[from]);
 		const rank = /^(\d+)\/(\d+)$/.exec(talent.rank || "");
-		return entry(true, at > level ? `At level ${at}` : unspent > 1 ? `Now, ${unspent} points to spend` : "Now", talent.name,
+		let when = "Now";
+		if (at > level) when = `At level ${at}`;
+		else if (unspent > 1) when = `Now, ${unspent} points to spend`;
+		return entry(true, when, talent.name,
 			["entry-rank", rank && `Point ${rank[1] - (talent[to] - at)} of ${rank[2]}`]);
 	}
 
@@ -300,11 +348,15 @@
 	// What the guide says to buy up to your level and you don't have, as [level, spells] with the latest first. Before
 	// the first visit nobody knows what you have, so that is everything. Null while it isn't known yet.
 	function unlearnedTraining(rows, visited, spells) {
-		if (visited === false) return rows.filter(r => r.buy).reverse().map(r => [r.level, r.buy]);
+		if (visited === false) {
+			const all = rows.filter(r => r.buy).reverse();
+			return all.map(r => [r.level, r.buy]);
+		}
 		if (!visited || !spells) return null;
 		const byLevel = new Map();
 		for (const s of spells) byLevel.set(s.level, [...(byLevel.get(s.level) || []), spellName(s)]);
-		return [...byLevel].sort((a, b) => b[0] - a[0]).map(([level, names]) => [level, names.join(", ")]);
+		const levels = [...byLevel].sort((a, b) => b[0] - a[0]);
+		return levels.map(([level, names]) => [level, names.join(", ")]);
 	}
 
 	function showTraining(level, visited, spells) {
@@ -364,7 +416,9 @@
 		const stuck = p.skill >= p.maximum;
 		const reached = known(rank.skill) ? p.skill >= rank.skill : p.skill >= rank.cap - 10;
 		const tooLow = known(rank.level) && known(level) && level < rank.level;
-		const text = stuck ? `Learn ${rank.name} to get past ${p.maximum}` : reached ? `Learn ${rank.name} before ${rank.cap}` : `Next rank: ${rank.name}, before ${rank.cap}`;
+		let text = `Next rank: ${rank.name}, before ${rank.cap}`;
+		if (stuck) text = `Learn ${rank.name} to get past ${p.maximum}`;
+		else if (reached) text = `Learn ${rank.name} before ${rank.cap}`;
 		return { attention: stuck || (reached && !tooLow), text, how: rank.how === "Trainer" ? "From a trainer" : rank.how, tooLow: tooLow && `Needs character level ${rank.level}` };
 	}
 
@@ -391,7 +445,11 @@
 	function materialText(material, materials) {
 		const have = owned(material, materials);
 		const total = have ? have.bags + have.bank : 0;
-		return `${amount(material.count)} ${material.name}${total ? ` (have ${amount(total)}${have.bank ? `, ${have.bank === total ? "all" : amount(have.bank)} in bank` : ""})` : ""}`;
+		const text = `${amount(material.count)} ${material.name}`;
+		if (!total) return text;
+		if (!have.bank) return `${text} (have ${amount(total)})`;
+		const inBank = have.bank === total ? "all" : amount(have.bank);
+		return `${text} (have ${amount(total)}, ${inBank} in bank)`;
 	}
 
 	// Null when the addon couldn't tell or the guide names no recipe id.
@@ -400,10 +458,14 @@
 	function learnText(step, recipes, most) {
 		const side = recipes && recipes.side;
 		const all = step.learnFrom || [];
-		// Without a side one of each will do.
-		const mine = side ? all.filter(p => !p.side || p.side === side) : all.filter((p, i) => all.findIndex(q => q.side === p.side) === i);
-		const places = mine.slice(0, most)
-			.map(p => { const where = [p.zone, !side && p.side].filter(Boolean).join(", "); return where ? `${p.name} (${where})` : p.name; });
+		let mine;
+		if (side) mine = all.filter(p => !p.side || p.side === side);
+		else mine = all.filter((p, i) => all.findIndex(q => q.side === p.side) === i); // no side known: one of each will do
+		const places = [];
+		for (const p of mine.slice(0, most)) {
+			const where = [p.zone, !side && p.side].filter(Boolean).join(", ");
+			places.push(where ? `${p.name} (${where})` : p.name);
+		}
 		const from = places.length > 1 ? `${places.slice(0, -1).join(", ")} or ${places.at(-1)}` : places[0];
 		if (step.source === "Trainer") return `Learn it from ${from || "a trainer"}`;
 		return from ? `${step.source}, sold by ${from}` : step.source;
@@ -462,7 +524,10 @@
 		professionShown = key;
 		for (const id of ["professionList", "professionNow", "professionNext"]) $(id).hidden = !list.length;
 		$("professionsEmpty").hidden = list.length > 0;
-		$("professionsEmpty").textContent = !professions ? "Waiting for your professions" : !professions.known ? "Professions unavailable" : "No professions learned yet";
+		let emptyText = "No professions learned yet";
+		if (!professions) emptyText = "Waiting for your professions";
+		else if (!professions.known) emptyText = "Professions unavailable";
+		$("professionsEmpty").textContent = emptyText;
 		if (!list.length) return;
 
 		const p = list.find(x => x.id === professionId);
@@ -474,9 +539,15 @@
 		for (const size of ["tight", "tighter"]) if (now.scrollHeight > now.clientHeight) now.classList.add(size);
 		const later = ((guide && guide.steps) || []).filter(s => s.from > p.skill);
 		$("professionNext").hidden = !guide;
-		fillList("professionSteps", later.length ? later.map(s => entry(false, stepRange(s), s.name,
-			["entry-text", s.materials && s.materials.length ? s.materials.map(m => materialText(m, materials)).join(", ") : s.where],
-			["entry-learn", hasRecipe(s, recipes) === false ? learnText(s, recipes, 1) : ""])) : [entry(false, "", "Nothing after this")]);
+		const entries = [];
+		for (const s of later) {
+			let text = s.where;
+			if (s.materials && s.materials.length) text = s.materials.map(m => materialText(m, materials)).join(", ");
+			const learn = hasRecipe(s, recipes) === false ? learnText(s, recipes, 1) : "";
+			entries.push(entry(false, stepRange(s), s.name, ["entry-text", text], ["entry-learn", learn]));
+		}
+		if (!entries.length) entries.push(entry(false, "", "Nothing after this"));
+		fillList("professionSteps", entries);
 	}
 
 	function craftRow(craft) {
@@ -496,17 +567,28 @@
 	// What the card says, in the order it says it.
 	function characterLines(c) {
 		const atCap = c.xpMax === 0 || (known(c.level) && c.level === c.levelCap);
-		const rested = !atCap && known(c.rested) && c.xpMax ? c.rested ? `${Math.round(c.rested / c.xpMax * 100)}% rested` : "Not rested" : null;
+		let rested = null;
+		if (!atCap && known(c.rested) && c.xpMax) {
+			rested = c.rested ? `${Math.round(c.rested / c.xpMax * 100)}% rested` : "Not rested";
+		}
 		const skills = [...(c.professions || [])].sort((a, b) => SECONDARY.includes(a.id) - SECONDARY.includes(b.id));
-		const crafts = (c.crafts || []).filter(x => known(x.ready));
-		return [
+		const readyNow = [];
+		const waiting = [];
+		for (const x of c.crafts || []) {
+			if (!known(x.ready)) continue;
+			const wait = until(x.ready);
+			if (wait) waiting.push(`${x.name} in ${wait}`);
+			else readyNow.push(x.name);
+		}
+		const lines = [
 			["character-name", `${c.name}${known(c.level) ? ` ${c.level}` : ""}`],
 			["character-main", [known(c.money) && coins(c.money), rested].filter(Boolean).join(", ")],
 			["character-skills", skills.map(p => `${p.name} ${p.skill}`).join(", ")],
-			["character-crafts", crafts.some(x => !until(x.ready)) && `Ready: ${crafts.filter(x => !until(x.ready)).map(x => x.name).join(", ")}`],
-			["character-waits", crafts.filter(x => until(x.ready)).map(x => `${x.name} in ${until(x.ready)}`).join(", ")],
+			["character-crafts", readyNow.length > 0 && `Ready: ${readyNow.join(", ")}`],
+			["character-waits", waiting.join(", ")],
 			["character-seen", armedCharacter === c.key ? "Tap again to remove" : lastPlayed(c.lastSeen)],
-		].filter(([, text]) => text);
+		];
+		return lines.filter(([, text]) => text);
 	}
 
 	function disarmCharacter() {
@@ -540,10 +622,14 @@
 		const { home, hearthstone } = cooldowns || {};
 		set("home", cooldowns ? home : "–");
 		const ready = cooldowns ? readyText(hearthstone) : "";
-		$("homeReady").textContent = ready === null ? "Cooldown unavailable" : ready && ready !== "Ready" ? `Ready in ${ready}` : ready;
+		let homeText = ready;
+		if (ready === null) homeText = "Cooldown unavailable";
+		else if (ready && ready !== "Ready") homeText = `Ready in ${ready}`;
+		$("homeReady").textContent = homeText;
 		$("homeReady").classList.toggle("ready", ready === "Ready");
 		const crafts = (cooldowns && cooldowns.crafts) || [];
-		$("crafts").replaceChildren(...(crafts.length ? crafts.map(craftRow) : [element("note", cooldowns ? "None on this character" : "–")]));
+		if (crafts.length) $("crafts").replaceChildren(...crafts.map(craftRow));
+		else $("crafts").replaceChildren(element("note", cooldowns ? "None on this character" : "–"));
 		fit($("characterNow"));
 
 		const pages = Math.max(1, Math.ceil(characters.length / CHARACTERS_SHOWN));
@@ -589,7 +675,10 @@
 		if (!runClock) return;
 		const { started, finishedAfter } = runClock;
 		$("runTimeLabel").textContent = known(finishedAfter) ? "Finished in" : "Since first pull";
-		set("runTime", known(finishedAfter) ? clock(finishedAfter) : known(started) ? clock(Math.max(0, Math.floor(Date.now() / 1000) - started)) : "–");
+		let time = "–";
+		if (known(finishedAfter)) time = clock(finishedAfter);
+		else if (known(started)) time = clock(Math.max(0, Math.floor(Date.now() / 1000) - started));
+		set("runTime", time);
 	}
 
 	// Shrinks the text in steps until everything fits.
@@ -643,8 +732,12 @@
 
 		// What is still to do comes first.
 		quests.sort((a, b) => a.ready - b.ready);
-		$("runQuestsLabel").textContent = quests.length ? `Quests, ${quests.filter(q => q.ready && !q.failed).length} of ${quests.length} done`
-			: !log ? "Waiting for the quest log" : !log.known ? "Quest log unavailable" : wing ? "No quests for this dungeon in your log" : "Quests are on the Quests tab";
+		let questsText = "Quests are on the Quests tab";
+		if (quests.length) questsText = `Quests, ${quests.filter(q => q.ready && !q.failed).length} of ${quests.length} done`;
+		else if (!log) questsText = "Waiting for the quest log";
+		else if (!log.known) questsText = "Quest log unavailable";
+		else if (wing) questsText = "No quests for this dungeon in your log";
+		$("runQuestsLabel").textContent = questsText;
 		const list = $("runQuests");
 		list.replaceChildren(...quests.map(questCard));
 		fit(list);
@@ -665,8 +758,16 @@
 		box.style.width = `${wing.map.width * scale}px`;
 		box.style.height = `${wing.map.height * scale}px`;
 		// The ones still alive go last, so they are on top.
-		const pins = bosses.map((b, i) => ({ ...b, number: i + 1 })).filter(b => known(b.x)).sort((a, b) => known(b.killedAfter) - known(a.killedAfter));
-		$("mapPins").replaceChildren(...(wing.entrance ? [pin("entrance", "In", wing.entrance)] : []), ...pins.map(b => pin(known(b.killedAfter) ? "dead" : "", b.number, b)));
+		const dead = [];
+		const alive = [];
+		bosses.forEach((b, i) => {
+			if (!known(b.x)) return;
+			if (known(b.killedAfter)) dead.push(pin("dead", i + 1, b));
+			else alive.push(pin("", i + 1, b));
+		});
+		const pins = [...dead, ...alive];
+		if (wing.entrance) pins.unshift(pin("entrance", "In", wing.entrance));
+		$("mapPins").replaceChildren(...pins);
 	}
 
 	function render() {

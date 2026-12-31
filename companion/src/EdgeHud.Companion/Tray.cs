@@ -6,7 +6,7 @@ using EdgeHud.Core;
 
 namespace EdgeHud.Companion;
 
-/// <summary>The icon next to the clock: status at a glance, links to the pages, and exit.</summary>
+// The icon next to the clock: status at a glance, links to the pages, and exit
 internal sealed partial class Tray : ApplicationContext
 {
     private readonly HudEngine _engine;

@@ -4,7 +4,7 @@ using Microsoft.Extensions.Hosting;
 
 namespace EdgeHud.Companion;
 
-/// <summary>Keeps your characters in a file next to the exe, so they are still there after a restart.</summary>
+// Keeps your characters in a file next to the exe, so they are still there after a restart
 public sealed class RosterFile(HudEngine engine, string path) : BackgroundService
 {
     private static readonly TimeSpan Interval = TimeSpan.FromMinutes(1);

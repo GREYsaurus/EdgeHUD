@@ -4,7 +4,7 @@ using System.Runtime.InteropServices;
 
 namespace EdgeHud.Companion.Capture;
 
-/// <summary>Finds the game window by process name and keeps track of it.</summary>
+// Finds the game window by process name and keeps track of it
 internal sealed class GameWindow(string processName)
 {
     private static readonly TimeSpan SearchInterval = TimeSpan.FromSeconds(1);
@@ -13,7 +13,7 @@ internal sealed class GameWindow(string processName)
 
     public nint Handle { get; private set; }
 
-    /// <summary>Looks for the window again when it is gone. False when there is none.</summary>
+    // Looks for the window again when it is gone. False when there is none.
     public bool Find()
     {
         if (Handle != 0 && Native.IsWindow(Handle)) return true;
@@ -24,14 +24,14 @@ internal sealed class GameWindow(string processName)
         return Handle != 0;
     }
 
-    /// <summary>Moves on to the next game window, for when several versions of the game are open.</summary>
+    // Moves on to the next game window, for when several versions of the game are open
     public void TryNext()
     {
         var all = Candidates();
         if (all.Count > 1) Handle = all[(all.IndexOf(Handle) + 1) % all.Count];
     }
 
-    /// <summary>The part of the window the game draws in, in screen pixels.</summary>
+    // The part of the window the game draws in, in screen pixels
     public Rectangle ClientArea()
     {
         if (!Native.GetClientRect(Handle, out var r)) return Rectangle.Empty;

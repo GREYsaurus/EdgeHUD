@@ -9,7 +9,7 @@ public class XpTrackerTests
 
     private void See(int? level, long? xp, long? max) => _tracker.Add(new() { Level = level, Xp = xp, XpMax = max }, _now);
 
-    /// <summary>Plays with steady snapshots, gaining the same amount every ten seconds.</summary>
+    // Plays with steady snapshots, gaining the same amount every ten seconds
     private void Play(double minutes, int level, ref long xp, long max, long perTick)
     {
         for (var t = 0; t < minutes * 6; t++)

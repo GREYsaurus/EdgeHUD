@@ -5,7 +5,7 @@ using EdgeHud.Core;
 
 namespace EdgeHud.Companion.Capture;
 
-/// <summary>Copies a small rectangle of the visible screen. Sees whatever is on top there.</summary>
+// Copies a small rectangle of the visible screen. Sees whatever is on top there.
 internal sealed class ScreenReader : IDisposable
 {
     private readonly nint _dc = Native.CreateCompatibleDC(0);

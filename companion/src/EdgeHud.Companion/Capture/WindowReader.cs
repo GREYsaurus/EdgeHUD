@@ -13,10 +13,8 @@ using WinRT;
 
 namespace EdgeHud.Companion.Capture;
 
-/// <summary>
-/// Windows Graphics Capture of one window. Windows hands over the whole window as a texture that stays
-/// on the graphics card; only the strip's rectangle is copied to memory.
-/// </summary>
+// Windows Graphics Capture of one window. Windows hands over the whole window as a texture that stays
+// on the graphics card; only the strip's rectangle is copied to memory
 internal sealed unsafe class WindowReader : IDisposable
 {
     private static readonly TimeSpan FrameInterval = TimeSpan.FromMilliseconds(100);
@@ -70,10 +68,8 @@ internal sealed unsafe class WindowReader : IDisposable
         catch (Exception e) when (e is AggregateException or UnauthorizedAccessException or COMException) { }
     }
 
-    /// <summary>
-    /// The newest picture of an area given in screen pixels, or null when the window hasn't drawn since.
-    /// The area is clipped to the window; <paramref name="read"/> is what was actually read.
-    /// </summary>
+    // The newest picture of an area given in screen pixels, or null when the window hasn't drawn since
+    // The area is clipped to the window; read is what was actually read
     public PixelImage? Read(Rectangle area, out Rectangle read)
     {
         read = Rectangle.Empty;

@@ -87,7 +87,9 @@ local function guideStep()
 	put("guide step", P.STEP, P.EncodeStep(name, ok and found or nil))
 end
 
-local function add(keys) for _, key in ipairs(keys) do order[#order + 1] = key end end
+local function add(keys)
+	for _, key in ipairs(keys) do order[#order + 1] = key end
+end
 
 local function readQuests()
 	local found = quests()
@@ -125,7 +127,11 @@ local function read()
 		pcall(ns.CountMoney, found.money)
 		put("status", P.STATUS, P.EncodeStatus(found))
 		local ok, spells = pcall(ns.TrainerSpells, level)
-		if ok and spells then put("trainer", P.TRAINER, P.EncodeTrainer(name, spells)) else messages.trainer = nil end
+		if ok and spells then
+			put("trainer", P.TRAINER, P.EncodeTrainer(name, spells))
+		else
+			messages.trainer = nil
+		end
 		put("professions", P.PROFESSIONS, P.EncodeProfessions(name, professions()))
 		put("cooldowns", P.COOLDOWNS, P.EncodeCooldowns(name, cooldowns()))
 	end
@@ -253,9 +259,13 @@ events:SetScript("OnEvent", function(_, event, ...)
 		if not (ok and changed) then return end
 		part = "status"
 	end
-	if part == "all" then stale.character, stale.status, stale.quests, stale.crafting = true, true, true, true
-	elseif part == "bags" then stale.status, stale.crafting = true, true
-	elseif part then stale[part] = true end
+	if part == "all" then
+		stale.character, stale.status, stale.quests, stale.crafting = true, true, true, true
+	elseif part == "bags" then
+		stale.status, stale.crafting = true, true
+	elseif part then
+		stale[part] = true
+	end
 	if part then return schedule() end
 	if type(EdgeHUDDB) ~= "table" then EdgeHUDDB = {} end
 	if type(EdgeHUDCharDB) ~= "table" then EdgeHUDCharDB = {} end
@@ -298,14 +308,24 @@ local commands = {
 		local recipes = ns.ReadRecipes()
 		print(("   recipes: %s known, side: %s"):format(recipes and #recipes or "unavailable", ns.ReadSide() or "unavailable"))
 		local waits = cooldowns() or { crafts = {} }
-		local function wait(at) return not at and "unavailable" or at == 0 and "ready" or "ready in " .. at - time() .. " s" end
+		local function wait(at)
+			if not at then return "unavailable" end
+			if at == 0 then return "ready" end
+			return "ready in " .. at - time() .. " s"
+		end
 		print(("   hearthstone: %s, %s"):format(waits.home or "unavailable", wait(waits.hearthstone)))
 		for _, craft in ipairs(waits.crafts) do print(("   cooldown: %s, %s"):format(craft.name, wait(craft.ready))) end
 		local run = ns.CurrentRun()
 		print("   dungeon: " .. (run and ("%s (%d), map %s, %s, %d XP, %d copper (at most %d at once), %d encounters and %d kinds of enemies killed"):format(run.name or "unavailable", run.id,
 			run.map or "unavailable", run.started and time() - run.started .. " s since the first pull" or "nothing pulled yet", run.xp, run.money, run.biggest or 0, #run.kills, #run.names) or "none"))
 		local ok2, step = pcall(ns.ReadGuideStep)
-		print("   RestedXP step: " .. (ok2 and step and ("%s, step %d, %d lines"):format(step.guide or "unnamed guide", step.steps[1].index, #step.steps[1].lines) or ok2 and "none" or "unavailable"))
+		local stepText = "unavailable"
+		if ok2 and step then
+			stepText = ("%s, step %d, %d lines"):format(step.guide or "unnamed guide", step.steps[1].index, #step.steps[1].lines)
+		elseif ok2 then
+			stepText = "none"
+		end
+		print("   RestedXP step: " .. stepText)
 		local learned = professions()
 		if not learned then print("   professions: unavailable") end
 		for _, p in ipairs(learned or {}) do print(("   %s: %d of %d"):format(p.name, p.skill, p.maximum)) end
@@ -323,5 +343,9 @@ local commands = {
 SLASH_EDGEHUD1 = "/edgehud"
 SlashCmdList.EDGEHUD = function(input)
 	local command = commands[(input or ""):lower():match("^%s*(%S*)")]
-	if command then command() else say("/edgehud on | off | status | newrun | debug") end
+	if command then
+		command()
+	else
+		say("/edgehud on | off | status | newrun | debug")
+	end
 end

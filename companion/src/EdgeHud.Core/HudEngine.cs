@@ -2,33 +2,45 @@ namespace EdgeHud.Core;
 
 public enum HudStatus
 {
-    /// <summary>The game window isn't there.</summary>
+    // The game window isn't there
     NotRunning,
-    /// <summary>The game is running but no readable strip has been seen yet.</summary>
+    // The game is running but no readable strip has been seen yet
     Waiting,
     Live,
-    /// <summary>There was data, but the addon has stopped updating it.</summary>
+    // There was data, but the addon has stopped updating it
     Stale,
 }
 
-/// <param name="Total">Quests in the log. Those not in <paramref name="Known"/> are still on their way.</param>
-/// <param name="Known">In log order. Null when the log could not be read.</param>
+// Total: Quests in the log. Those not in Known are still on their way.
+// Known: In log order. Null when the log could not be read.
 public sealed record QuestLogView(int Total, IReadOnlyList<QuestSnapshot>? Known)
 {
-    /// <summary>XP from turning in every finished quest. Null while part of it is unknown, so it is never too low.</summary>
-    public long? ReadyXp => Known is null || Known.Count < Total || Known.Any(q => q is { Ready: true, Failed: false, Xp: null })
-        ? null
-        : Known.Where(q => q is { Ready: true, Failed: false }).Sum(q => q.Xp!.Value);
+    // XP from turning in every finished quest. Null while part of it is unknown, so it is never too low.
+    public long? ReadyXp
+    {
+        get
+        {
+            if (Known is null || Known.Count < Total) return null;
+            long total = 0;
+            foreach (var quest in Known)
+            {
+                if (quest is not { Ready: true, Failed: false }) continue;
+                if (quest.Xp is null) return null;
+                total += quest.Xp.Value;
+            }
+            return total;
+        }
+    }
 }
 
-/// <param name="Vitals">Null until the addon has sent it, like <paramref name="Quests"/>.</param>
-/// <param name="Trainer">The spells the class trainer can teach now. Null while unknown.</param>
-/// <param name="Professions">Null until the addon has sent them, like <paramref name="Materials"/> and <paramref name="Recipes"/>.</param>
+// Vitals: Null until the addon has sent it, like Quests
+// Trainer: The spells the class trainer can teach now. Null while unknown.
+// Professions: Null until the addon has sent them, like Materials and Recipes
 public sealed record HudView(HudStatus Status, double? AgeSeconds, CharacterSnapshot? Character, XpRates? Rates, StatusSnapshot? Vitals, QuestLogView? Quests, IReadOnlyList<TrainerSpell>? Trainer, ProfessionsSnapshot? Professions, MaterialsSnapshot? Materials, RecipesSnapshot? Recipes, RunSnapshot? Run, KillsSnapshot? Kills, StepSnapshot? Step, CooldownsSnapshot? Cooldowns);
 
 public sealed record DecodeStats(long Captures, long Accepted, long Repeats, IReadOnlyDictionary<Reject, long> Rejected, byte? Sequence, Reject LastResult);
 
-/// <summary>Everything between captured pixels and what the HUD shows. Safe to call from several threads.</summary>
+// Everything between captured pixels and what the HUD shows. Safe to call from several threads.
 public sealed class HudEngine(TimeProvider clock)
 {
     public static readonly TimeSpan StaleAfter = TimeSpan.FromSeconds(6);
@@ -74,7 +86,7 @@ public sealed class HudEngine(TimeProvider clock)
         }
     }
 
-    /// <summary>Feeds one captured image, with the strip expected at (x, y).</summary>
+    // Feeds one captured image, with the strip expected at (x, y)
     public Reject Process(PixelImage image, int x, int y)
     {
         lock (_lock)
@@ -175,10 +187,10 @@ public sealed class HudEngine(TimeProvider clock)
         }
     }
 
-    /// <summary>A hidden name says nothing about who it is.</summary>
+    // A hidden name says nothing about who it is
     private static bool Differs(string? before, string? now) => before is not null && now is not null && before != now;
 
-    /// <summary>After a character switch a missed frame could leave the previous character on display.</summary>
+    // After a character switch a missed frame could leave the previous character on display
     private bool IsCurrent(string? owner) => _character is { } c && c.Name == owner;
 
     private void ForgetDetails()
@@ -211,19 +223,19 @@ public sealed class HudEngine(TimeProvider clock)
         lock (_lock) _roster.Load(characters);
     }
 
-    /// <summary>Every character that was played, the current one included.</summary>
+    // Every character that was played, the current one included
     public IReadOnlyList<KnownCharacter> Characters()
     {
         lock (_lock) return _roster.All;
     }
 
-    /// <summary>For a character that was deleted. One that is played again comes back by itself.</summary>
+    // For a character that was deleted. One that is played again comes back by itself.
     public void ForgetCharacter(string key)
     {
         lock (_lock) _roster.Forget(key);
     }
 
-    /// <summary>All but the one being played.</summary>
+    // All but the one being played
     public IReadOnlyList<KnownCharacter> OtherCharacters()
     {
         lock (_lock) return [.. _roster.All.Where(c => _character is not { } now || c.Name != now.Name || c.Realm != now.Realm)];
@@ -240,12 +252,17 @@ public sealed class HudEngine(TimeProvider clock)
         }
     }
 
-    private QuestLogView? Quests() => _questList switch
+    private QuestLogView? Quests()
     {
-        null => null,
-        { Ids: null } => new QuestLogView(0, null),
-        { Ids: { } ids } => new QuestLogView(ids.Count, [.. ids.Where(_quests.ContainsKey).Select(id => _quests[id])]),
-    };
+        if (_questList is null) return null;
+        if (_questList.Ids is null) return new QuestLogView(0, null);
+        var known = new List<QuestSnapshot>();
+        foreach (var id in _questList.Ids)
+        {
+            if (_quests.TryGetValue(id, out var quest)) known.Add(quest);
+        }
+        return new QuestLogView(_questList.Ids.Count, known);
+    }
 
     public DecodeStats Stats()
     {

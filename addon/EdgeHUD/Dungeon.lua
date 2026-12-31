@@ -37,8 +37,11 @@ function ns.CheckDungeon()
 	end
 	local here = map()
 	if inside and run and id ~= 0 then
-		if run.id == 0 then run.id = id -- it was hidden at first
-		elseif id ~= run.id then inside = false end -- straight from one into another
+		if run.id == 0 then
+			run.id = id -- it was hidden at first
+		elseif id ~= run.id then
+			inside = false -- straight from one into another
+		end
 	end
 	if not inside then
 		local otherDoor = inside == false and run and not run.died and here and run.door and here ~= run.door
@@ -76,9 +79,13 @@ local function gained(state)
 		local counted = countedDrop
 		countedDrop = nil
 		if counted then return math.max(0, xp - before) end
-	elseif xp >= before then return xp - before
-	elseif level <= beforeLevel then return 0
-	else countedDrop = true end
+	elseif xp >= before then
+		return xp - before
+	elseif level <= beforeLevel then
+		return 0
+	else
+		countedDrop = true
+	end
 	return math.max(0, beforeMax - before) + xp
 end
 
@@ -105,7 +112,9 @@ local function after(run) return time() - run.started end
 local function killedEncounter(run, id)
 	if not id then return end
 	pull(run)
-	for _, kill in ipairs(run.kills) do if kill[1] == id then return end end
+	for _, kill in ipairs(run.kills) do
+		if kill[1] == id then return end
+	end
 	run.kills[#run.kills + 1] = { id, after(run) }
 end
 
@@ -119,7 +128,9 @@ end
 local function killedName(run, name)
 	pull(run)
 	local value = sum(name)
-	for _, kill in ipairs(run.names) do if kill[1] == value then return end end
+	for _, kill in ipairs(run.names) do
+		if kill[1] == value then return end
+	end
 	if #run.names < MAX_NAMES then run.names[#run.names + 1] = { value, after(run) } end
 end
 

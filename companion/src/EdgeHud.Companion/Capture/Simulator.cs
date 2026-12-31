@@ -2,10 +2,8 @@ using EdgeHud.Core;
 
 namespace EdgeHud.Companion.Capture;
 
-/// <summary>
-/// Plays a made-up character and draws a real strip, so everything after the screen capture runs
-/// exactly as it does with the game.
-/// </summary>
+// Plays a made-up character and draws a real strip, so everything after the screen capture runs
+// exactly as it does with the game
 public sealed class Simulator(TimeProvider clock) : IStripSource
 {
     public static readonly string[] Actions =
@@ -125,7 +123,7 @@ public sealed class Simulator(TimeProvider clock) : IStripSource
         }
     }
 
-    /// <summary>Characters from earlier, for the list.</summary>
+    // Characters from earlier, for the list
     public static IEnumerable<KnownCharacter> Others(DateTimeOffset now)
     {
         var at = now.ToUnixTimeSeconds();
@@ -197,7 +195,9 @@ public sealed class Simulator(TimeProvider clock) : IStripSource
             {
                 var quests = _quests[_active];
                 Send(Protocol.StatusMessage, Protocol.EncodeStatus(hidden ? new StatusSnapshot() : _status[_active]));
-                Send(Protocol.RunMessage, Protocol.EncodeRun((hidden ? null : _run) is { } run ? run with { Owner = c.Name } : new RunSnapshot { Owner = hidden ? null : c.Name }));
+                var run = new RunSnapshot();
+                if (!hidden) run = (_run ?? run) with { Owner = c.Name };
+                Send(Protocol.RunMessage, Protocol.EncodeRun(run));
                 Send(Protocol.StepMessage, Protocol.EncodeStep(hidden ? new(null, null, []) : Steps[_guideStep] with { Owner = c.Name }));
                 Send(Protocol.CooldownsMessage, Protocol.EncodeCooldowns(hidden ? new(null, null, null, null) : _cooldowns[_active]));
                 // Everything with a small number is an encounter.

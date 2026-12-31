@@ -1,23 +1,23 @@
 namespace EdgeHud.Core;
 
-/// <summary>A small top-down BGRA image, 4 bytes per pixel, no row padding.</summary>
+// A small top-down BGRA image, 4 bytes per pixel, no row padding
 public sealed record PixelImage(int Width, int Height, byte[] Bgra)
 {
     public PixelImage(int width, int height) : this(width, height, new byte[width * height * 4]) { }
 }
 
-/// <summary>Turns captured pixels into frame bytes.</summary>
+// Turns captured pixels into frame bytes
 public sealed class StripDecoder
 {
-    /// <summary>How far, in pixels, the strip may sit from where it is expected.</summary>
+    // How far, in pixels, the strip may sit from where it is expected
     public const int SearchRadius = 4;
 
-    /// <summary>The smallest black-to-white difference that still counts as readable.</summary>
+    // The smallest black-to-white difference that still counts as readable
     private const int MinimumContrast = 48;
 
     private (int X, int Y) _lastOffset;
 
-    /// <summary>Reads the strip whose top-left corner is expected at (x, y).</summary>
+    // Reads the strip whose top-left corner is expected at (x, y)
     public Reject Decode(PixelImage image, int x, int y, out Frame? frame)
     {
         frame = null;
@@ -40,7 +40,7 @@ public sealed class StripDecoder
         return failure;
     }
 
-    /// <summary>False when the reference cells aren't there.</summary>
+    // False when the reference cells aren't there
     private static bool TryAt(PixelImage image, int x, int y, out Reject result, out Frame? frame)
     {
         result = Reject.NoStrip;
@@ -82,7 +82,7 @@ public sealed class StripDecoder
     }
 }
 
-/// <summary>Draws a strip into pixels, for the simulator and the tests.</summary>
+// Draws a strip into pixels, for the simulator and the tests
 public static class StripRenderer
 {
     public static void Draw(PixelImage image, int x, int y, byte[] frameBytes)
@@ -117,13 +117,13 @@ public static class StripRenderer
     }
 }
 
-/// <summary>Joins pages back into whole messages.</summary>
+// Joins pages back into whole messages
 public sealed class MessageAssembler
 {
     // One per message type: XP can cut in between two pages of a long quest.
     private readonly Dictionary<byte, (byte Id, byte[]?[] Pages)> _partial = [];
 
-    /// <summary>The finished message, or null while pages are missing.</summary>
+    // The finished message, or null while pages are missing
     public byte[]? Add(Frame frame)
     {
         if (frame.PageCount == 1) return frame.Payload;

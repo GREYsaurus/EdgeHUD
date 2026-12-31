@@ -4,7 +4,7 @@ using EdgeHud.Core;
 
 namespace EdgeHud.Companion.Capture;
 
-/// <summary>Reads the strip's corner of the game window, wherever the window is.</summary>
+// Reads the strip's corner of the game window, wherever the window is
 internal sealed class GameStripSource(CaptureMethod method, string processName) : IStripSource
 {
     private const int Margin = 8;

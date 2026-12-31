@@ -1,6 +1,6 @@
--- Remembers what the class trainer still has to teach. The game only tells while the trainer's window is
--- open, so the list is saved then and compared with the character's level afterwards.
--- It only reads the list. It never buys anything, picks anything or changes the window's filters.
+-- remembers what the class trainer still has to teach. the game only tells while the trainer's window is open, so I save
+-- the list then and compare it with the level later
+-- only reads the list, never buys, picks or changes the window's filters
 local _, ns = ...
 
 local plain, first = ns.Plain, ns.First
@@ -77,8 +77,11 @@ function ns.TrainerStatus(level)
 	if not level then return 1 end
 	local ready, nextLevel = 0, nil
 	for _, needed in pairs(saved) do
-		if needed <= level then ready = ready + 1
-		elseif not nextLevel or needed < nextLevel then nextLevel = needed end
+		if needed <= level then
+			ready = ready + 1
+		elseif not nextLevel or needed < nextLevel then
+			nextLevel = needed
+		end
 	end
 	return 1, ready, nextLevel
 end

@@ -15,7 +15,7 @@ using Microsoft.Extensions.Hosting;
 
 namespace EdgeHud.Companion;
 
-/// <summary>Serves the HUD page, its WebSocket and the debug page, on 127.0.0.1 only.</summary>
+// Serves the HUD page, its WebSocket and the debug page, on 127.0.0.1 only
 public static class HudServer
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
@@ -121,7 +121,7 @@ public static class HudServer
     private static DungeonRun? Dungeon(HudView view, GuideBook<DungeonGuide> dungeons) =>
         DungeonRun.For(dungeons.All, view.Run, view.Kills, view.Recipes?.Side);
 
-    /// <summary>The map as a data address, because a packaged widget has no way to ask for a file with its key. Null without one.</summary>
+    // The map as a data address, because a packaged widget has no way to ask for a file with its key. Null without one.
     private static async Task<string?> Picture(string key)
     {
         var path = Path.Combine(AppContext.BaseDirectory, "maps", $"{Path.GetFileName(key)}.webp");
@@ -135,11 +135,9 @@ public static class HudServer
         }
     }
 
-    /// <summary>
-    /// Any website can try to reach a local port. The Host check stops DNS rebinding and the Origin
-    /// check stops pages other than ours. A packaged widget runs from local files, whose origin is "null",
-    /// and a website can produce that too, so the widget also has to show the key it was built with.
-    /// </summary>
+    // Any website can try to reach a local port. The Host check stops DNS rebinding and the Origin
+    // check stops pages other than ours. A packaged widget runs from local files, whose origin is "null",
+    // and a website can produce that too, so the widget also has to show the key it was built with
     private static bool IsOurs(HttpRequest request, int port, string widgetKey)
     {
         string[] hosts = [$"127.0.0.1:{port}", $"localhost:{port}"];

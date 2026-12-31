@@ -3,7 +3,7 @@ using System.Text;
 
 namespace EdgeHud.Core;
 
-/// <summary>The strip format. See docs/protocol.md; the addon's Protocol.lua is the other half.</summary>
+// The strip format. See docs/protocol.md; the addon's Protocol.lua is the other half.
 public static class Protocol
 {
     public const int Columns = 132, Rows = 3, CellPixels = 3;
@@ -19,10 +19,10 @@ public static class Protocol
     public const byte Version = 1;
     public const byte CharacterMessage = 1, StatusMessage = 2, QuestMessage = 3, QuestListMessage = 4, TrainerMessage = 5, ProfessionsMessage = 6, MaterialsMessage = 7, RecipesMessage = 8, RunMessage = 9, KillsMessage = 10, StepMessage = 11, CooldownsMessage = 12;
 
-    /// <summary>Black, white, red, green, blue, cyan, magenta, yellow. Bit 2 is red, bit 0 is blue.</summary>
+    // Black, white, red, green, blue, cyan, magenta, yellow. Bit 2 is red, bit 0 is blue.
     public static ReadOnlySpan<byte> References => [0b000, 0b111, 0b100, 0b010, 0b001, 0b011, 0b101, 0b110];
 
-    /// <summary>CRC-16/CCITT-FALSE.</summary>
+    // CRC-16/CCITT-FALSE
     public static ushort Crc16(ReadOnlySpan<byte> data)
     {
         ushort crc = 0xFFFF;
@@ -66,7 +66,7 @@ public static class Protocol
         return Reject.None;
     }
 
-    /// <summary>Splits a payload into frames, one per page.</summary>
+    // Splits a payload into frames, one per page
     public static IReadOnlyList<Frame> Paginate(byte[] payload, byte type, byte messageId, byte firstSequence)
     {
         var pages = Math.Max(1, (payload.Length + MaxPayload - 1) / MaxPayload);
@@ -77,7 +77,7 @@ public static class Protocol
                 new Frame((byte)(firstSequence + i), type, messageId, (byte)i, (byte)pages, chunk))];
     }
 
-    /// <summary>Builds a field list. A null value is left out, which reads back as null.</summary>
+    // Builds a field list. A null value is left out, which reads back as null.
     private sealed class FieldWriter
     {
         private readonly List<byte> _bytes = [];
@@ -118,7 +118,7 @@ public static class Protocol
         }
     }
 
-    /// <summary>Null when the field list itself is malformed.</summary>
+    // Null when the field list itself is malformed
     private static List<(byte Id, byte[] Value)>? ReadFields(ReadOnlySpan<byte> payload)
     {
         var fields = new List<(byte, byte[])>();
@@ -150,7 +150,7 @@ public static class Protocol
         return w.Bytes;
     }
 
-    /// <summary>Null when the field list itself is malformed.</summary>
+    // Null when the field list itself is malformed
     public static CharacterSnapshot? DecodeCharacter(ReadOnlySpan<byte> payload)
     {
         if (ReadFields(payload) is not { } fields) return null;
@@ -183,13 +183,14 @@ public static class Protocol
         w.U8(5, s.LowestDurability);
         w.U8(6, s.BrokenItems);
         w.U8(7, s.TalentPoints);
-        w.U8(8, s.TrainerVisited is { } visited ? visited ? 1 : 0 : null);
+        if (s.TrainerVisited is null) w.U8(8, null);
+        else w.U8(8, s.TrainerVisited.Value ? 1 : 0);
         w.U8(9, s.TrainerReady);
         w.U8(10, s.TrainerNextLevel);
         return w.Bytes;
     }
 
-    /// <summary>Null when the field list itself is malformed.</summary>
+    // Null when the field list itself is malformed
     public static StatusSnapshot? DecodeStatus(ReadOnlySpan<byte> payload)
     {
         if (ReadFields(payload) is not { } fields) return null;
@@ -231,7 +232,7 @@ public static class Protocol
         return w.Bytes;
     }
 
-    /// <summary>Null when the field list is malformed or has no quest id.</summary>
+    // Null when the field list is malformed or has no quest id
     public static QuestSnapshot? DecodeQuest(ReadOnlySpan<byte> payload)
     {
         if (ReadFields(payload) is not { } fields) return null;
@@ -261,7 +262,7 @@ public static class Protocol
         return w.Bytes;
     }
 
-    /// <summary>Null when the field list itself is malformed.</summary>
+    // Null when the field list itself is malformed
     public static TrainerSnapshot? DecodeTrainer(ReadOnlySpan<byte> payload)
     {
         if (ReadFields(payload) is not { } fields) return null;
@@ -287,7 +288,7 @@ public static class Protocol
         return w.Bytes;
     }
 
-    /// <summary>Null when the field list itself is malformed.</summary>
+    // Null when the field list itself is malformed
     public static ProfessionsSnapshot? DecodeProfessions(ReadOnlySpan<byte> payload)
     {
         if (ReadFields(payload) is not { } fields) return null;
@@ -314,7 +315,7 @@ public static class Protocol
         return w.Bytes;
     }
 
-    /// <summary>Null when the field list itself is malformed.</summary>
+    // Null when the field list itself is malformed
     public static MaterialsSnapshot? DecodeMaterials(ReadOnlySpan<byte> payload)
     {
         if (ReadFields(payload) is not { } fields) return null;
@@ -341,7 +342,7 @@ public static class Protocol
         return w.Bytes;
     }
 
-    /// <summary>Null when the field list itself is malformed.</summary>
+    // Null when the field list itself is malformed
     public static RecipesSnapshot? DecodeRecipes(ReadOnlySpan<byte> payload)
     {
         if (ReadFields(payload) is not { } fields) return null;
@@ -371,7 +372,7 @@ public static class Protocol
         return w.Bytes;
     }
 
-    /// <summary>Null when the field list itself is malformed.</summary>
+    // Null when the field list itself is malformed
     public static RunSnapshot? DecodeRun(ReadOnlySpan<byte> payload)
     {
         if (ReadFields(payload) is not { } fields) return null;
@@ -402,7 +403,7 @@ public static class Protocol
         return w.Bytes;
     }
 
-    /// <summary>Null when the field list itself is malformed.</summary>
+    // Null when the field list itself is malformed
     public static KillsSnapshot? DecodeKills(ReadOnlySpan<byte> payload)
     {
         if (ReadFields(payload) is not { } fields) return null;
@@ -433,7 +434,7 @@ public static class Protocol
         return w.Bytes;
     }
 
-    /// <summary>Null when the field list itself is malformed.</summary>
+    // Null when the field list itself is malformed
     public static StepSnapshot? DecodeStep(ReadOnlySpan<byte> payload)
     {
         if (ReadFields(payload) is not { } fields) return null;
@@ -465,7 +466,7 @@ public static class Protocol
         return w.Bytes;
     }
 
-    /// <summary>Null when the field list itself is malformed.</summary>
+    // Null when the field list itself is malformed
     public static CooldownsSnapshot? DecodeCooldowns(ReadOnlySpan<byte> payload)
     {
         if (ReadFields(payload) is not { } fields) return null;
@@ -491,7 +492,7 @@ public static class Protocol
         return w.Bytes;
     }
 
-    /// <summary>Null when the field list itself is malformed.</summary>
+    // Null when the field list itself is malformed
     public static QuestListSnapshot? DecodeQuestList(ReadOnlySpan<byte> payload)
     {
         if (ReadFields(payload) is not { } fields) return null;
@@ -509,7 +510,7 @@ public static class Protocol
 
 public sealed record Frame(byte Sequence, byte Type, byte MessageId, byte Page, byte PageCount, byte[] Payload);
 
-/// <summary>What the addon sent. Null means the game did not let it read that value.</summary>
+// What the addon sent. Null means the game did not let it read that value.
 public sealed record CharacterSnapshot
 {
     public string? Name { get; init; }
@@ -524,20 +525,20 @@ public sealed record CharacterSnapshot
     public int? LevelCap { get; init; }
 }
 
-/// <summary>Things to keep an eye on. Null means the game did not let the addon read it.</summary>
+// Things to keep an eye on. Null means the game did not let the addon read it.
 public sealed record StatusSnapshot
 {
-    /// <summary>The character's name, so another character's values are never mixed in.</summary>
+    // The character's name, so another character's values are never mixed in
     public string? Owner { get; init; }
-    /// <summary>In copper.</summary>
+    // In copper
     public long? Money { get; init; }
     public int? FreeSlots { get; init; }
     public int? TotalSlots { get; init; }
-    /// <summary>Percent, of the most worn item.</summary>
+    // Percent, of the most worn item
     public int? LowestDurability { get; init; }
     public int? BrokenItems { get; init; }
     public int? TalentPoints { get; init; }
-    /// <summary>What the trainer teaches is only known after the addon has seen the trainer's list once.</summary>
+    // What the trainer teaches is only known after the addon has seen the trainer's list once
     public bool? TrainerVisited { get; init; }
     public int? TrainerReady { get; init; }
     public int? TrainerNextLevel { get; init; }
@@ -552,76 +553,76 @@ public sealed record QuestSnapshot
     public int? Level { get; init; }
     public bool Ready { get; init; }
     public bool Failed { get; init; }
-    /// <summary>What turning it in gives at the current level.</summary>
+    // What turning it in gives at the current level
     public long? Xp { get; init; }
     public IReadOnlyList<QuestObjective> Objectives { get; init; } = [];
 }
 
-/// <param name="Rank">Null when the trainer didn't name one.</param>
-/// <param name="Level">The level it needs.</param>
+// Rank: Null when the trainer didn't name one
+// Level: The level it needs
 public sealed record TrainerSpell(string Name, int? Rank, int Level);
 
-/// <summary>What the class trainer can teach right now.</summary>
+// What the class trainer can teach right now
 public sealed record TrainerSnapshot(string? Owner, IReadOnlyList<TrainerSpell> Spells);
 
-/// <param name="Id">The game's number for it, the same in every language.</param>
-/// <param name="Maximum">How far it goes until the next rank is learned.</param>
+// Id: The game's number for it, the same in every language
+// Maximum: How far it goes until the next rank is learned
 public sealed record Profession(int Id, string Name, int Skill, int Maximum);
 
-/// <param name="Known">Null when they could not be read.</param>
+// Known: Null when they could not be read
 public sealed record ProfessionsSnapshot(string? Owner, IReadOnlyList<Profession>? Known);
 
-/// <param name="Bank">The character's bank and the account bank together.</param>
+// Bank: The character's bank and the account bank together
 public sealed record OwnedItem(long Id, int Bags, int Bank);
 
-/// <param name="Known">The crafting materials you have. Null when they could not be counted.</param>
+// Known: The crafting materials you have. Null when they could not be counted.
 public sealed record MaterialsSnapshot(string? Owner, IReadOnlyList<OwnedItem>? Known);
 
-/// <param name="Side">Alliance or Horde. Null when unknown.</param>
-/// <param name="Known">Spell ids of the recipes you know. Null when they could not be read.</param>
+// Side: Alliance or Horde. Null when unknown.
+// Known: Spell ids of the recipes you know. Null when they could not be read.
 public sealed record RecipesSnapshot(string? Owner, string? Side, IReadOnlyList<long>? Known);
 
-/// <summary>The current dungeon run. No instance means the character isn't in a dungeon.</summary>
+// The current dungeon run. No instance means the character isn't in a dungeon.
 public sealed record RunSnapshot
 {
     public string? Owner { get; init; }
-    /// <summary>The game's id for the dungeon, or 0 when it is hidden.</summary>
+    // The game's id for the dungeon, or 0 when it is hidden
     public long? Instance { get; init; }
     public string? Name { get; init; }
     public long? Map { get; init; }
-    /// <summary>The first pull, in seconds since 1970. Null before it.</summary>
+    // The first pull, in seconds since 1970. Null before it.
     public long? Started { get; init; }
     public long? Xp { get; init; }
-    /// <summary>In copper.</summary>
+    // In copper
     public long? Money { get; init; }
 }
 
-/// <param name="After">Seconds after the first pull.</param>
+// After: Seconds after the first pull
 public sealed record Kill(long Id, int After);
 
-/// <param name="Encounters">By the game's encounter id.</param>
-/// <param name="Names">Everything that died, by <see cref="DungeonRun.NameSum"/>.</param>
+// Encounters: By the game's encounter id
+// Names: Everything that died, by DungeonRun.NameSum
 public sealed record KillsSnapshot(string? Owner, long? Instance, long? Started, IReadOnlyList<Kill> Encounters, IReadOnlyList<Kill> Names);
 
-/// <param name="Info">Only explains something; there is nothing to finish.</param>
+// Info: Only explains something; there is nothing to finish
 public sealed record StepLine(string Text, bool Done, bool Info);
 
-/// <param name="Title">Null when the step only has a number.</param>
-/// <param name="Meanwhile">Goes on besides the step you are on.</param>
+// Title: Null when the step only has a number
+// Meanwhile: Goes on besides the step you are on
 public sealed record GuideStep(int Index, string? Title, bool Meanwhile, IReadOnlyList<StepLine> Lines);
 
-/// <summary>What the RestedXP addon shows. No steps without it or without a guide in it.</summary>
+// What the RestedXP addon shows. No steps without it or without a guide in it.
 public sealed record StepSnapshot(string? Owner, string? Guide, IReadOnlyList<GuideStep> Steps);
 
-/// <param name="Ready">When it can be used again, in seconds since 1970, or 0 for now. Null while the game hides it.</param>
+// Ready: When it can be used again, in seconds since 1970, or 0 for now. Null while the game hides it.
 public sealed record Craft(long Id, string Name, long? Ready);
 
-/// <param name="Home">Where the hearthstone goes.</param>
-/// <param name="Hearthstone">When it is ready, as in <see cref="Craft"/>.</param>
-/// <param name="Crafts">The ones with a long cooldown that this character knows.</param>
+// Home: Where the hearthstone goes
+// Hearthstone: When it is ready, as in Craft
+// Crafts: The ones with a long cooldown that this character knows
 public sealed record CooldownsSnapshot(string? Owner, string? Home, long? Hearthstone, IReadOnlyList<Craft>? Crafts);
 
-/// <summary>Which quests are in the log, in order. Null ids mean the log could not be read.</summary>
+// Which quests are in the log, in order. Null ids mean the log could not be read.
 public sealed record QuestListSnapshot(string? Owner, IReadOnlyList<uint>? Ids);
 
 public enum Reject { None, NoStrip, WrongVersion, BadLength, BadChecksum, BadPayload }

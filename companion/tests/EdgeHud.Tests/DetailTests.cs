@@ -2,7 +2,7 @@ using EdgeHud.Core;
 
 namespace EdgeHud.Tests;
 
-/// <summary>Status, quests and how the engine keeps them apart per character.</summary>
+// Status, quests and how the engine keeps them apart per character
 public class DetailTests
 {
     internal static readonly StatusSnapshot Status = new()

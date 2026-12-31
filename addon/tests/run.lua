@@ -137,7 +137,11 @@ local order = table.concat(kinds)
 check("XP doesn't wait for a long quest (" .. order .. ")", order:find("^31.*3") ~= nil)
 for i = 8, 3, -1 do game.log[2][4][i] = nil end
 
-local function status() game.printed = {} SlashCmdList.EDGEHUD("status") return table.concat(game.printed, "\n") end
+local function status()
+	game.printed = {}
+	SlashCmdList.EDGEHUD("status")
+	return table.concat(game.printed, "\n")
+end
 check("status reads the supplies", status():find("freeSlots: 9\n   totalSlots: 44\n   durability: 0\n   broken: 1\n   talentPoints: 2", 1, true) ~= nil)
 check("headers don't count as quests", status():find("quests: 4", 1, true) ~= nil)
 game.breakQuests = true
@@ -189,7 +193,11 @@ check("events without a change add no paints (" .. quiet .. " in 4 s)", quiet <=
 
 game.secret = { name = true, realm = true, class = true, level = true, xp = true, xpMax = true, rested = true, zone = true, subzone = true,
 	money = true, durability = true, bags = true, talents = true, titles = true }
-check("secret values cause no error", pcall(function() game.fire("PLAYER_XP_UPDATE"); game.run(12); SlashCmdList.EDGEHUD("status") end))
+check("secret values cause no error", pcall(function()
+	game.fire("PLAYER_XP_UPDATE")
+	game.run(12)
+	SlashCmdList.EDGEHUD("status")
+end))
 check("status says unavailable", status():find("money: unavailable", 1, true) ~= nil and table.concat(game.printed, "\n"):find("level: unavailable", 1, true) ~= nil)
 game.secret = { quests = true }
 check("a secret quest log is unavailable", status():find("quests: unavailable", 1, true) ~= nil)
@@ -218,7 +226,12 @@ game.run(14)
 local before5, stepPaint = ns.Protocol.EncodeStep(game.player.name, ns.ReadGuideStep()), nil
 RXPFrame.activeSteps[1].elements[1].completed = true
 last = game.cells()
-game.run(1.2, function() if game.cells() ~= last then last = game.cells() stepPaint = stepPaint or messageType() == 11 end end)
+game.run(1.2, function()
+	if game.cells() ~= last then
+		last = game.cells()
+		stepPaint = stepPaint or messageType() == 11
+	end
+end)
 check("a finished line shows without any event", stepPaint and before5 ~= ns.Protocol.EncodeStep(game.player.name, ns.ReadGuideStep()))
 for i = 1, 40 do RXPFrame.activeSteps[1].elements[i] = { text = ("long "):rep(100) } end
 check("a huge step stays small enough", ns.Protocol.PageCount(ns.Protocol.EncodeStep("x", ns.ReadGuideStep())) <= 16)
@@ -233,7 +246,9 @@ check("the hearthstone is ready and no craft has a cooldown", status():find("hea
 game.cooldowns[6948] = { game.now - 600, 3600 }
 check("a used hearthstone counts down (" .. cooling() .. ")", cooling():match("ready in (%d+) s") + 0 >= 2999 and cooling():match("ready in (%d+) s") + 0 <= 3001)
 local first, changes = ns.ReadCooldowns(game.player.name).hearthstone, 0
-game.run(20, function() if ns.ReadCooldowns(game.player.name).hearthstone ~= first then changes = changes + 1 end end)
+game.run(20, function()
+	if ns.ReadCooldowns(game.player.name).hearthstone ~= first then changes = changes + 1 end
+end)
 check("the moment it is ready doesn't jitter", changes == 0)
 game.cooldowns[6948] = { game.now + 2 ^ 32 / 1000 - 600, 3600 }
 check("nor does the game's clock starting over matter", math.abs(ns.ReadCooldowns(game.player.name).hearthstone - time() - 3000) <= 1)
@@ -360,7 +375,10 @@ write(("      one paint takes %.3f ms here, without the game's own drawing\n"):f
 started = os.clock()
 for _ = 1, 2000 do ns.ReadQuests() end
 started = os.clock()
-for _ = 1, 2000 do ns.ReadMaterials() ns.ReadRecipes() end
+for _ = 1, 2000 do
+	ns.ReadMaterials()
+	ns.ReadRecipes()
+end
 write(("      reading the materials and recipes takes %.3f ms here\n"):format((os.clock() - started) / 2))
 started = os.clock()
 for _ = 1, 2000 do ns.ReadQuests() end

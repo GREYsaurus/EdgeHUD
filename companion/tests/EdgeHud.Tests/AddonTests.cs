@@ -4,7 +4,7 @@ using EdgeHud.Core;
 
 namespace EdgeHud.Tests;
 
-/// <summary>Runs the real addon code in LuaJIT and decodes what it paints. Skipped without luajit on the PATH.</summary>
+// Runs the real addon code in LuaJIT and decodes what it paints. Skipped without luajit on the PATH.
 public class AddonTests
 {
     private static readonly string Root = FindRoot();

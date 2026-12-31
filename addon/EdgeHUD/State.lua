@@ -1,11 +1,10 @@
--- Reads the few values the HUD shows. The trainer's list is in Trainer.lua.
+-- reads the few values the HUD shows. the trainer's list is in Trainer.lua
 local _, ns = ...
 
 local issecretvalue = issecretvalue
 
--- The game can hand out "secret" values that addons may display but not inspect: comparing one or
--- doing math on it is an error. Every value passes through here first, before anything else touches
--- it, so a secret one becomes nil and the HUD shows it as unavailable.
+-- the game can hand out "secret" values: showing one is fine, comparing or doing math on it is an error. so every value
+-- goes through here first and a secret one becomes nil, which the HUD shows as unavailable
 local function plain(value, wanted)
 	if issecretvalue and issecretvalue(value) then return nil end
 	if type(value) ~= wanted then return nil end

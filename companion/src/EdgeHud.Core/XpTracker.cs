@@ -1,14 +1,12 @@
 namespace EdgeHud.Core;
 
-/// <param name="SessionPerHour">Null until a minute of play has been seen.</param>
-/// <param name="TimeToLevel">Null when there is no recent pace to base it on.</param>
-/// <param name="SessionMoney">Copper gained or, when negative, spent. Null when the money is unknown.</param>
+// SessionPerHour: Null until a minute of play has been seen
+// TimeToLevel: Null when there is no recent pace to base it on
+// SessionMoney: Copper gained or, when negative, spent. Null when the money is unknown.
 public sealed record XpRates(long SessionXp, TimeSpan SessionTime, double? SessionPerHour, double? RecentPerHour, TimeSpan? TimeToLevel, long? SessionMoney);
 
-/// <summary>
-/// XP per hour for one character. Time runs on a play clock that skips long gaps without XP,
-/// so a closed game or a screen that could not be read doesn't drag the rate down.
-/// </summary>
+// XP per hour for one character. Time runs on a play clock that skips long gaps without XP,
+// so a closed game or a screen that could not be read doesn't drag the rate down
 public sealed class XpTracker
 {
     public static readonly TimeSpan RecentWindow = TimeSpan.FromMinutes(15);
@@ -54,11 +52,9 @@ public sealed class XpTracker
         while (_gains.TryPeek(out var oldest) && oldest.At <= _played - RecentWindow) _gains.Dequeue();
     }
 
-    /// <summary>
-    /// The level, the XP and the XP needed can change one after another during a level-up. Every level
-    /// needs a different amount, so a change in that amount marks the level-up. When the XP has already
-    /// dropped before the new amount shows up, the level-up is counted then and not a second time.
-    /// </summary>
+    // The level, the XP and the XP needed can change one after another during a level-up. Every level
+    // needs a different amount, so a change in that amount marks the level-up. When the XP has already
+    // dropped before the new amount shows up, the level-up is counted then and not a second time
     private long Gain((int Level, long Xp, long Max) last, int level, long xp, long max)
     {
         var newMax = max != last.Max;
@@ -81,7 +77,7 @@ public sealed class XpTracker
         _money = copper;
     }
 
-    /// <summary>Starts the session over. The next snapshot is the new starting point.</summary>
+    // Starts the session over. The next snapshot is the new starting point.
     public void Reset()
     {
         _gains.Clear();

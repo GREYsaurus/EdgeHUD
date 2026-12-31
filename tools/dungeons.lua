@@ -28,7 +28,9 @@ local function json(value)
 	local kind = type(value)
 	if kind == "string" then
 		return '"' .. value:gsub('[%c"\\]', function(c) return ("\\u%04x"):format(c:byte()) end) .. '"'
-	elseif kind ~= "table" then return tostring(value) end
+	elseif kind ~= "table" then
+		return tostring(value)
+	end
 	local out = {}
 	if #value > 0 or next(value) == nil then
 		for i, v in ipairs(value) do out[i] = json(v) end

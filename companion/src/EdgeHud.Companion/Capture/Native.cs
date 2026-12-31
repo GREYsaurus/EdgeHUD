@@ -2,7 +2,7 @@ using System.Runtime.InteropServices;
 
 namespace EdgeHud.Companion.Capture;
 
-/// <summary>Window lookup and screen reading. Nothing here opens the game's process or sends it input.</summary>
+// Window lookup and screen reading. Nothing here opens the game's process or sends it input.
 internal static partial class Native
 {
     [StructLayout(LayoutKind.Sequential)]
