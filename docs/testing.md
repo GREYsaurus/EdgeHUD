@@ -46,6 +46,8 @@ Keep the debug view open on another screen: tray icon, **Open debug view**.
 
 ## Guide
 - [ ] The Guide tab shows your class, with the talent and training for your level
+- [ ] The next talent is the one the guide has for your next point. Spend a point: it moves on
+- [ ] Earlier levels you didn't train show as missed, and go away once you have bought their spells
 - [ ] The button under the talents matches how your character gets them, and is remembered
 - [ ] Overview's class trainer counts only what the guide says to buy. The debug view lists every spell and
       whether the guide wants it: check that none is judged wrongly

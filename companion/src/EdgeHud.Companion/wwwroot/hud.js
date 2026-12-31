@@ -245,8 +245,6 @@
 		$("questGrid").replaceChildren(...page.map(questCard));
 	}
 
-	const levels = (from, to) => (from === to ? `Level ${from}` : `Levels ${from}–${to}`);
-
 	function entry(now, when, title, ...details) {
 		const e = element(`entry${now ? " now" : ""}`, "");
 		if (when) e.append(element("entry-when", when));
@@ -269,26 +267,61 @@
 		return entries.length;
 	}
 
-	function talentEntries(level) {
+	// Only the next point. There is one point per level, so the unspent ones tell how far along the guide you are.
+	function talentEntry(level, unspent) {
 		const [from, to] = earlyTalents ? ["from", "to"] : ["laterFrom", "laterTo"];
-		const left = (guide.talents || []).filter(t => t[to] >= level).sort((a, b) => a[from] - b[from]);
-		if (!left.length) return [entry(true, "", "All talents are placed")];
-		return left.map((t, i) => entry(i === 0, `${levels(t[from], t[to])}${t[from] <= level ? ", now" : ""}`, t.name, ["entry-rank", t.rank]));
+		const next = level + 1 - (unspent || 0);
+		const talent = (guide.talents || []).filter(t => t[to] >= next).sort((a, b) => a[from] - b[from])[0];
+		if (!talent) return entry(true, "", "All talents are placed");
+		const at = Math.max(next, talent[from]);
+		const rank = /^(\d+)\/(\d+)$/.exec(talent.rank || "");
+		return entry(true, at > level ? `At level ${at}` : unspent > 1 ? `Now, ${unspent} points to spend` : "Now", talent.name,
+			["entry-rank", rank && `Point ${rank[1] - (talent[to] - at)} of ${rank[2]}`]);
 	}
 
-	function trainingEntries(level) {
+	// Some spells have their rank in the name already.
+	const spellName = s => (s.rank > 1 && !/ [IVX]+$/.test(s.name) ? `${s.name} ${s.rank}` : s.name);
+
+	// Earlier levels with something the guide says to buy and you don't have, the latest first. Before the first
+	// visit nobody knows what you have, so that is all of them.
+	function missedTraining(rows, latest, visited, spells) {
+		if (visited === false) return rows.filter(r => r.level < latest && r.buy).reverse().map(r => [r.level, r.buy]);
+		const byLevel = new Map();
+		for (const s of spells || []) if (s.level < latest) byLevel.set(s.level, [...(byLevel.get(s.level) || []), spellName(s)]);
+		return [...byLevel].sort((a, b) => b[0] - a[0]).map(([level, names]) => [level, names.join(", ")]);
+	}
+
+	function showTraining(level, visited, spells) {
 		const rows = guide.training || [];
 		const current = rows.findLastIndex(r => r.level <= level);
-		const shown = rows.slice(Math.max(0, current));
-		if (!shown.length) return [entry(true, "", "Nothing listed")];
-		return shown.map((r, i) => entry(i === 0 && current >= 0, `Level ${r.level}${i === 0 && current >= 0 ? ", latest" : ""}`, r.buy || "Nothing you need",
-			["entry-skip", r.skip && `Can wait or skip: ${r.skip}`]));
+		const row = (r, now) => entry(now, `Level ${r.level}${now ? ", latest" : ""}`, r.buy || "Nothing you need", ["entry-skip", r.skip && `Can wait or skip: ${r.skip}`]);
+		const first = current >= 0 ? [row(rows[current], true)] : [];
+		const missed = current >= 0 ? missedTraining(rows, rows[current].level, visited, spells).map(([at, buy]) => {
+			const e = entry(false, `Level ${at}, missed`, buy);
+			e.classList.add("missed");
+			return e;
+		}) : [];
+		const all = [...first, ...missed, ...rows.slice(current + 1).map(r => row(r, false))];
+		const fitted = fillList("guideTraining", all.length ? all : [entry(true, "", "Nothing listed")]);
+		let hidden = first.length + missed.length - fitted;
+		if (hidden <= 0) return;
+		const list = $("guideTraining");
+		const more = element("entry", "");
+		list.append(more);
+		for (;;) {
+			more.textContent = `${hidden} more missed ${hidden === 1 ? "level" : "levels"}`;
+			if (list.scrollHeight <= list.clientHeight || list.childElementCount <= 2) return;
+			more.previousSibling.remove();
+			hidden++;
+		}
 	}
 
-	function showGuide(c) {
+	function showGuide(c, vitals, advice) {
 		if ($("hud").dataset.tab !== "guide") return; // sizes can only be measured while it is on screen
 		const usable = guide && known(c.level);
-		const key = JSON.stringify([c.class, Boolean(guide), c.level, earlyTalents, notesFrom, innerWidth, innerHeight]);
+		const { talentPoints, trainerVisited } = vitals || {};
+		const spells = advice && advice.spells;
+		const key = JSON.stringify([c.class, Boolean(guide), c.level, talentPoints, trainerVisited, spells, earlyTalents, notesFrom, innerWidth, innerHeight]);
 		if (key === guideShown) return;
 		guideShown = key;
 		for (const card of document.querySelectorAll(".guide .card")) card.hidden = !usable;
@@ -297,8 +330,8 @@
 		if (!usable) return;
 
 		$("talentMode").textContent = earlyTalents ? "Five levels early" : "Standard levels";
-		fillList("guideTalents", talentEntries(c.level));
-		fillList("guideTraining", trainingEntries(c.level));
+		fillList("guideTalents", [talentEntry(c.level, talentPoints)]);
+		showTraining(c.level, trainerVisited, spells);
 		const notes = guide.notes || [];
 		const fitted = fillList("guideNotes", notes.slice(notesFrom).map(n => entry(false, "", n.topic, ["entry-text", n.text])));
 		notesNext = notesFrom + fitted < notes.length ? notesFrom + fitted : 0;
@@ -542,7 +575,7 @@
 			showVitals(last.vitals, last.advice);
 			showGuideStep(last.step);
 			showQuests(last.quests);
-			showGuide(last.character);
+			showGuide(last.character, last.vitals, last.advice);
 			followDungeon(last.dungeon);
 			showDungeon(last.dungeon, last.quests);
 			showProfessions(last.professions, last.character.level, last.materials, last.recipes);

@@ -193,6 +193,8 @@ button:focus-visible { outline: calc(5 * var(--u)) solid var(--rested-text); out
 .entry.now .entry-title { font-size: calc(42 * var(--u)); }
 .entry-when { font-size: calc(30 * var(--u)); }
 .entry.now .entry-when { color: var(--class); }
+.entry.missed .entry-when { color: var(--warn); }
+.entry.missed .entry-title { color: var(--text); }
 .entry-skip { color: var(--quiet); font-size: calc(30 * var(--u)); }
 .guide-button { flex: none; align-self: stretch; height: calc(92 * var(--u)); margin-top: calc(12 * var(--u)); font-size: calc(36 * var(--u)); color: var(--text); }
 .guide .card[hidden], .guide-button[hidden] { display: none; }
