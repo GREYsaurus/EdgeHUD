@@ -292,8 +292,8 @@ local commands = {
 		local recipes = ns.ReadRecipes()
 		print(("   recipes: %s known, side: %s"):format(recipes and #recipes or "unavailable", ns.ReadSide() or "unavailable"))
 		local run = ns.CurrentRun()
-		print("   dungeon: " .. (run and ("%s (%d), map %s, %s, %d XP, %d copper, %d encounters and %d kinds of enemies killed"):format(run.name or "unavailable", run.id,
-			run.map or "unavailable", run.started and time() - run.started .. " s since the first pull" or "nothing pulled yet", run.xp, run.money, #run.kills, #run.names) or "none"))
+		print("   dungeon: " .. (run and ("%s (%d), map %s, %s, %d XP, %d copper (at most %d at once), %d encounters and %d kinds of enemies killed"):format(run.name or "unavailable", run.id,
+			run.map or "unavailable", run.started and time() - run.started .. " s since the first pull" or "nothing pulled yet", run.xp, run.money, run.biggest or 0, #run.kills, #run.names) or "none"))
 		local ok2, step = pcall(ns.ReadGuideStep)
 		print("   RestedXP step: " .. (ok2 and step and ("%s, step %d, %d lines"):format(step.guide or "unnamed guide", step.steps[1].index, #step.steps[1].lines) or ok2 and "none" or "unavailable"))
 		local learned = professions()

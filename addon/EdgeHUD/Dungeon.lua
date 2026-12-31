@@ -88,10 +88,14 @@ function ns.CountXp(state)
 end
 
 -- Only what comes in counts; a repair or a trade doesn't take it away again.
+-- Zero is taken as not known yet: counted, the whole purse would look like a gain once the real amount is back.
 function ns.CountMoney(now)
+	if not now or now == 0 then return end
 	local run = ns.CurrentRun()
-	if run and now and money and now > money then run.money = run.money + now - money end
-	money = now or money
+	if run and money and now > money then
+		run.money, run.biggest = run.money + now - money, math.max(run.biggest or 0, now - money)
+	end
+	money = now
 end
 
 local function pull(run) run.started = run.started or time() end

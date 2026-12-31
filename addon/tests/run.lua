@@ -237,13 +237,13 @@ end
 game.fire("ENCOUNTER_END", 1, "World boss", 1, 5, 1)
 run("none", "no run outside")
 enter("The Deadmines", 36, 291)
-run("The Deadmines (36), map 291, nothing pulled yet, 0 XP, 0 copper, 0 encounters and 0 kinds", "a run starts at the door")
+run("The Deadmines (36), map 291, nothing pulled yet, 0 XP, 0 copper (at most 0 at once), 0 encounters and 0 kinds", "a run starts at the door")
 game.fire("PLAYER_REGEN_DISABLED")
 game.run(10)
 game.player.xp, game.money = game.player.xp + 100, game.money + 30
 game.fire("CHAT_MSG_COMBAT_XP_GAIN", "Defias Miner dies, you gain 100 experience. (+10 group bonus)")
 game.fire("CHAT_MSG_COMBAT_HOSTILE_DEATH", "Defias Miner dies.")
-run("11 s since the first pull, 100 XP, 30 copper, 0 encounters and 1 kinds", "a kill counts once with its XP and money")
+run("11 s since the first pull, 100 XP, 30 copper (at most 30 at once), 0 encounters and 1 kinds", "a kill counts once with its XP and money")
 game.fire("ENCOUNTER_START", 2741, "Rhahk'Zor", 1, 5)
 game.fire("ENCOUNTER_END", 2741, "Rhahk'Zor", 1, 5, 0)
 run("0 encounters", "a wipe is no kill")
@@ -256,13 +256,23 @@ game.fire("PLAYER_MONEY")
 game.run(1)
 game.money = game.money + 20
 game.fire("PLAYER_MONEY")
+game.run(1)
+local purse = game.money
+game.money = 0
+game.fire("PLAYER_ENTERING_WORLD")
+game.run(3)
+game.money = purse
+game.fire("PLAYER_MONEY")
+run("50 copper (at most 30 at once)", "a moment without the real amount is no gain")
 local kept = game.player.xp
 game.player.level, game.player.xp, game.player.xpMax = 24, 50, 30000
+game.fire("PLAYER_XP_UPDATE")
 run(("%d XP, 50 copper"):format(100 + 27400 - kept + 50), "XP goes on over a level-up, spending doesn't count")
 local before = status():match("dungeon: .- pulled?[^,]*") or status():match("first pull, ([^\n]*)")
 game.dead = true
 enter(nil)
 game.player.xp = game.player.xp + 1000
+game.fire("PLAYER_XP_UPDATE")
 run("none", "outside the run is hidden")
 game.dead = false
 enter("The Deadmines", 36, 292)
@@ -273,7 +283,7 @@ run(before, "so does a reload")
 enter(nil)
 enter("The Deadmines", 36, 291)
 game.fire("ENCOUNTER_START", 2741, "Rhahk'Zor", 1, 5)
-run("0 XP, 0 copper, 0 encounters", "a boss that is alive again means a new run")
+run("0 XP, 0 copper (at most 0 at once), 0 encounters", "a boss that is alive again means a new run")
 enter(nil)
 enter("The Deadmines", 36, 300)
 run("nothing pulled yet", "another door is another run")
