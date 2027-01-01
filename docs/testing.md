@@ -67,7 +67,9 @@ Keep the debug view open on another screen: tray icon, **Open debug view**.
 - [ ] Pick another profession without closing the window: the tab follows
 - [ ] Close it: back to Overview, or to Dungeon during a run
 - [ ] Talk to your class trainer: the Guide tab opens. Leave: back to Overview
-- [ ] Profession trainers, weapon masters and professions linked in chat change nothing
+- [ ] Talk to the trainer of a profession you know: the Professions tab opens on it. Leave: back to Overview
+- [ ] The same with a trainer who has nothing left to teach you
+- [ ] Trainers of other professions, weapon masters and professions linked in chat change nothing
 - [ ] Tap another tab while the window is open: closing it leaves you there
 
 ## Tabs

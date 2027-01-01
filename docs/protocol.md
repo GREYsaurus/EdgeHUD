@@ -194,7 +194,7 @@ Times are in seconds since 1970, or `0` when it is ready now. The companion runs
 | Id | Field | Type |
 |---|---|---|
 | 1 | Character name, as in Status | text |
-| 2 | The window: `0` none of these, `1` a profession, `2` the class trainer | u8 |
+| 2 | The window: `0` none of these, `1` a profession or its trainer, `2` the class trainer | u8 |
 | 3 | The profession's skill line, as in Professions | u32 |
 
 ## Timing

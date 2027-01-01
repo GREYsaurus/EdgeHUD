@@ -4,6 +4,8 @@ local _, ns = ...
 local plain, first = ns.Plain, ns.First
 
 local atClassTrainer = false
+local atProfessionTrainer = false
+local taught -- the profession this trainer teaches, once it is known
 local seen -- what this trainer has listed since the window opened
 
 local function isClassTrainer()
@@ -48,6 +50,44 @@ end
 
 function ns.AtClassTrainer() return atClassTrainer end
 
+local function isProfessionTrainer()
+	local kind = C_Trainer and plain(first(C_Trainer.GetTrainerType), "number")
+	local kinds = Enum and Enum.TrainerType
+	return kind ~= nil and kinds ~= nil and kind == kinds.Tradeskills
+end
+
+-- The game doesn't say which profession a trainer teaches, but what he sells needs skill in it.
+local function findTaught()
+	local professions = ns.ReadProfessions()
+	if not professions then return nil end
+	local count = plain(first(GetNumTrainerServices), "number")
+	if not count then return nil end
+	for i = 1, count do
+		local skill = plain(first(GetTrainerServiceSkillReq, i), "string")
+		for _, p in ipairs(professions) do
+			if skill == p.name then return p.id end
+		end
+	end
+	if count > 0 then return nil end
+	-- Nothing listed, so go by the skill bar at the top of the window. Only when a single profession has those numbers.
+	local ok, rank, maximum = pcall(GetTrainerTradeskillRankValues)
+	rank, maximum = ok and plain(rank, "number"), plain(maximum, "number")
+	local match
+	for _, p in ipairs(professions) do
+		if p.skill == rank and p.maximum == maximum then
+			if match then return nil end
+			match = p.id
+		end
+	end
+	return match
+end
+
+-- The skill line of the profession trainer's profession, or nil. Kept until the window closes, buying changes the list.
+function ns.TrainerProfession()
+	if atProfessionTrainer and not taught then taught = findTaught() end
+	return taught
+end
+
 -- Returns true when the saved list changed.
 local function update()
 	if not isClassTrainer() or type(EdgeHUDCharDB) ~= "table" then return false end
@@ -77,10 +117,12 @@ end
 function ns.OnTrainerEvent(event)
 	if event == "TRAINER_CLOSED" then
 		seen, atClassTrainer = nil, false
+		taught, atProfessionTrainer = nil, false
 		return false
 	end
-	if event == "TRAINER_SHOW" then seen = nil end
+	if event == "TRAINER_SHOW" then seen, taught = nil, nil end
 	atClassTrainer = looksLikeClassTrainer()
+	atProfessionTrainer = isProfessionTrainer()
 	return update()
 end
 

@@ -210,8 +210,33 @@ game.fire("TRAINER_UPDATE")
 window("trainer", "also with nothing left to learn")
 T.kind = 2
 game.fire("TRAINER_SHOW")
-window("none", "a profession trainer doesn't")
-T.kind = 0
+window("none", "a profession trainer with nothing to go by doesn't")
+T.services = { { "Gold Bar", "available", 0, "", "Mining" } }
+game.fire("TRAINER_SHOW")
+window("none", "nor does one for a profession I don't know")
+T.services = { { "Minor Healing Potion", "available", 0, "" }, { "Spiced Wolf Meat", "available", 0, "", "Köche" } }
+game.secret = { professions = true }
+game.fire("TRAINER_SHOW")
+window("none", "a secret requirement is no profession")
+game.secret = {}
+game.fire("TRAINER_UPDATE")
+window("profession 185", "a profession trainer names his profession")
+T.services = {}
+game.fire("TRAINER_UPDATE")
+window("profession 185", "buying the last recipe changes nothing")
+game.crafting = { 356 }
+game.fire("TRADE_SKILL_SHOW")
+window("profession 356", "a profession opened at the trainer comes first")
+game.crafting = nil
+game.fire("TRADE_SKILL_CLOSE")
+game.fire("TRAINER_CLOSED")
+window("none", "leaving the profession trainer clears it")
+T.bar = { 110, 150 }
+game.fire("TRAINER_SHOW")
+window("profession 393", "with nothing left to learn the skill bar tells")
+T.bar, T.kind = nil, 0
+game.fire("TRAINER_SHOW")
+window("trainer", "going straight to the class trainer")
 game.fire("TRAINER_CLOSED")
 game.crafting = { 186 }
 game.fire("TRADE_SKILL_SHOW")

@@ -26,7 +26,7 @@ end
 -- "trainer", "profession" with its id, or nil
 function ns.OpenWindow()
 	if ns.AtClassTrainer() then return "trainer" end
-	local id = openProfession()
+	local id = openProfession() or ns.TrainerProfession()
 	if id then return "profession", id end
 	return nil
 end

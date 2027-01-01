@@ -241,6 +241,15 @@ function GetTrainerServiceInfo(i)
 	local s = services()[i]
 	return s[1], s[2], 134400, s[3], s[4], "Survival"
 end
+-- The fifth value of a service is the profession it needs.
+function GetTrainerServiceSkillReq(i)
+	if game.secret.professions then return secretValue, secretValue, true end
+	return services()[i][5], 50, true
+end
+function GetTrainerTradeskillRankValues()
+	local bar = game.trainer.bar or { 0, 0 }
+	return bar[1], bar[2], 0
+end
 
 -- Outside unless game.dungeon is { name, id, map }.
 COMBATLOG_XPGAIN_FIRSTPERSON, UNITDIESOTHER, INSTANCE_RESET_SUCCESS = "%s dies, you gain %d experience.", "%s dies.", "%s has been reset."
