@@ -41,6 +41,7 @@
 	try { professionId = Number(localStorage.getItem("profession")); } catch { /* not remembered */ }
 	const maps = {}; // the pictures by wing, as data addresses
 	const CHARACTERS_SHOWN = 6;
+	const RANK_PLACES = 4;
 	const SECONDARY = [185, 129, 356]; // cooking, first aid and fishing
 	let characterPage = 0;
 	let charactersShown = "";
@@ -421,7 +422,34 @@
 		let text = `Next rank: ${rank.name}, before ${rank.cap}`;
 		if (stuck) text = `Learn ${rank.name} to get past ${p.maximum}`;
 		else if (reached) text = `Learn ${rank.name} before ${rank.cap}`;
-		return { attention: stuck || (reached && !tooLow), text, how: rank.how === "Trainer" ? "From a trainer" : rank.how, tooLow: tooLow && `Needs character level ${rank.level}` };
+		return {
+			name: rank.name,
+			attention: stuck || (reached && !tooLow),
+			text,
+			how: rank.how === "Trainer" ? "From a trainer" : rank.how,
+			tooLow: tooLow && `Needs character level ${rank.level}`,
+			places: (stuck || reached) && !tooLow ? rank.learnFrom || [] : [],
+		};
+	}
+
+	// Who teaches the next rank, the ones in this zone first. Null until it can be learned.
+	function rankEntry(rank, p, side, zone) {
+		if (!rank || !rank.places.length) return null;
+		const mine = rank.places.filter(place => !side || !place.side || place.side === side);
+		const here = mine.filter(place => place.zone === zone);
+		const elsewhere = mine.filter(place => place.zone !== zone);
+		const sorted = [...here, ...elsewhere];
+		const rows = [];
+		for (const place of sorted.slice(0, RANK_PLACES)) {
+			const where = [place.zone, place.at].filter(Boolean).join(" ");
+			const row = element(`rank-place${here.includes(place) ? " here" : ""}`, [place.name, where, !side && place.side].filter(Boolean).join(", "));
+			rows.push(row);
+		}
+		if (!rows.length) return null;
+		if (sorted.length > RANK_PLACES) rows.push(element("rank-more", `and ${sorted.length - RANK_PLACES} more`));
+		const e = entry(true, "You can learn this now", `${rank.name} ${p.name}`, ["entry-text", rank.how]);
+		e.append(...rows);
+		return e;
 	}
 
 	const needed = (material, share) => Math.ceil(material.count * share - 1e-6);
@@ -513,15 +541,18 @@
 		}
 		if (step.note) parts.push(element("step-note", step.note));
 		const rank = nextRank(guide, p, level);
-		if (rank) parts.push(element(`rank${rank.attention ? " attention" : ""}`, [rank.text, rank.tooLow || rank.how].filter(Boolean).join(". ")));
+		if (rank) {
+			const more = rank.tooLow || (!rank.places.length && rank.how); // the list on the right says how
+			parts.push(element(`rank${rank.attention ? " attention" : ""}`, [rank.text, more].filter(Boolean).join(". ")));
+		}
 		return parts;
 	}
 
-	function showProfessions(professions, level, materials, recipes) {
+	function showProfessions(professions, level, zone, materials, recipes) {
 		if ($("hud").dataset.tab !== "professions") return; // sizes can only be measured while it is on screen
 		const list = (professions && professions.known) || [];
 		if (list.length && !list.some(p => p.id === professionId)) professionId = list[0].id;
-		const key = JSON.stringify([professions, materials, recipes, level, professionId, innerWidth, innerHeight]);
+		const key = JSON.stringify([professions, materials, recipes, level, zone, professionId, innerWidth, innerHeight]);
 		if (key === professionShown) return;
 		professionShown = key;
 		for (const id of ["professionList", "professionNow", "professionNext"]) $(id).hidden = !list.length;
@@ -542,6 +573,8 @@
 		const later = ((guide && guide.steps) || []).filter(s => s.from > p.skill);
 		$("professionNext").hidden = !guide;
 		const entries = [];
+		const learnRank = guide && rankEntry(nextRank(guide, p, level), p, recipes && recipes.side, zone);
+		if (learnRank) entries.push(learnRank);
 		for (const s of later) {
 			let text = s.where;
 			if (s.materials && s.materials.length) text = s.materials.map(m => materialText(m, materials)).join(", ");
@@ -811,7 +844,7 @@
 			showQuests(last.quests);
 			showGuide(last.character, last.vitals, last.advice);
 			showDungeon(last.dungeon, last.quests);
-			showProfessions(last.professions, last.character.level, last.materials, last.recipes);
+			showProfessions(last.professions, last.character.level, last.character.zone, last.materials, last.recipes);
 			showCharacters(last.cooldowns, last.characters || []);
 		}
 		if (last.status === "stale") $("banner").textContent = `Not live. Last update ${ago(last.ageSeconds)}`;

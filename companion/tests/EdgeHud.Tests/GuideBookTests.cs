@@ -26,6 +26,14 @@ public class GuideBookTests
     }
 
     [Fact]
+    public void Reads_where_to_learn_a_rank()
+    {
+        var book = GuideBook<ProfessionGuide>.Parse("""{ "185": { "ranks": [{ "name": "Expert", "cap": 150, "learnFrom": [{ "name": "Cook", "zone": "Town", "side": "Horde", "at": "12, 34" }, { "name": "Baker" }] }] } }""");
+        var places = Assert.Single(book.For("185")!.Ranks!).LearnFrom!;
+        Assert.Equal([new GuidePlace("Cook", "Town", "Horde", "12, 34"), new GuidePlace("Baker", null, null)], places);
+    }
+
+    [Fact]
     public void A_missing_file_means_no_guides()
     {
         var book = GuideBook<ClassGuide>.Load(Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString()));

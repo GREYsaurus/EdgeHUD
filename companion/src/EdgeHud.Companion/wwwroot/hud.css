@@ -230,6 +230,9 @@ button:focus-visible { outline: calc(5 * var(--u)) solid var(--rested-text); out
 .tighter .material-have, .tighter .step-source, .tighter .step-note { font-size: calc(28 * var(--u)); }
 .rank { align-self: stretch; margin-top: auto; padding-top: calc(10 * var(--u)); color: var(--quiet); font-size: calc(34 * var(--u)); }
 .rank.attention { color: var(--warn); font-weight: 600; }
+.rank-place { color: var(--text); font-size: calc(32 * var(--u)); line-height: 1.25; }
+.rank-place.here { color: var(--good); }
+.rank-more { font-size: calc(30 * var(--u)); }
 .profession-list[hidden], .professions .card[hidden] { display: none; }
 
 .characters { grid-template: minmax(0, 1fr) / calc(600 * var(--u)) minmax(0, 1fr) auto; gap: calc(20 * var(--u)); }

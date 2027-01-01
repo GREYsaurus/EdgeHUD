@@ -38,6 +38,8 @@ Keep the debug view open on another screen: tray icon, **Open debug view**.
 - [ ] The Professions tab lists the ones you know, with the same skill and maximum as the game's window
 - [ ] Gain a skill point: the number changes within a few seconds and the amounts left go down
 - [ ] Near 75, 150 and 225 the next rank is announced; learning it raises the maximum
+- [ ] Reach the skill for a new rank (50, 125 or 200): the right card starts with who teaches it, only for your side
+- [ ] Go to a zone with one of those trainers: that one is on top and green. Learn the rank: the list goes away
 - [ ] A character without professions says so
 - [ ] Each ingredient shows how many you have in the bags and in the bank, also away from the bank
 - [ ] Move some to the bank and back: both numbers follow

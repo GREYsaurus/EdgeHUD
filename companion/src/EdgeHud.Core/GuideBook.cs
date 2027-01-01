@@ -17,12 +17,12 @@ public sealed record GuideMaterial(string Name, int Count, long? Id = null);
 public sealed record ProfessionStep(int From, int To, string Name, int? Crafts, IReadOnlyList<GuideMaterial>? Materials, string? Source, string? Where, string? Note,
     long? Recipe = null, IReadOnlyList<GuidePlace>? LearnFrom = null);
 
-// Side: Alliance or Horde, or null when both can go there
-public sealed record GuidePlace(string Name, string? Zone, string? Side);
+// Side: Alliance or Horde, or null when both can go there. At: map coordinates as text
+public sealed record GuidePlace(string Name, string? Zone, string? Side, string? At = null);
 
 // Cap: The skill at which the rank before it stops
 // Skill: The skill it needs, when known. The same goes for the character's Level.
-public sealed record ProfessionRank(string Name, int Cap, int? Skill, int? Level, string? How);
+public sealed record ProfessionRank(string Name, int Cap, int? Skill, int? Level, string? How, IReadOnlyList<GuidePlace>? LearnFrom = null);
 
 public sealed record ProfessionGuide(string? Name, IReadOnlyList<ProfessionRank>? Ranks, IReadOnlyList<ProfessionStep>? Steps);
 

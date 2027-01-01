@@ -140,7 +140,8 @@ that file are the game's skill line ids, which the debug view lists:
 {
   "185": {
     "name": "Cooking",
-    "ranks": [{ "name": "Journeyman", "cap": 75, "skill": 50, "level": 10, "how": "Trainer" }],
+    "ranks": [{ "name": "Journeyman", "cap": 75, "skill": 50, "level": 10, "how": "Trainer",
+      "learnFrom": [{ "name": "Trainer name", "zone": "Zone", "side": "Alliance", "at": "34, 85" }] }],
     "steps": [
       { "from": 1, "to": 40, "name": "Recipe", "crafts": 45, "materials": [{ "name": "Meat", "count": 90, "id": 769 }], "source": "Trainer",
         "recipe": 1234, "learnFrom": [{ "name": "Trainer name", "zone": "Zone", "side": "Alliance" }] },
@@ -155,6 +156,9 @@ bags and in the bank. The addon only counts the items listed in `addon\EdgeHUD\M
 `source` is `Trainer` or the name of the recipe item. With the spell id in `recipe` it and `learnFrom` only show
 while you don't have the recipe; the addon checks the ones in `addon\EdgeHUD\Recipes.lua`. Leave out `side` for
 people both sides can visit.
+
+The `learnFrom` of a rank shows at the top of the right card once you can learn it: up to four places for your side,
+the ones in your current zone first. `at` is the spot on the map.
 
 The Dungeon tab always has the time, XP and gold. The bosses, quests and maps come from `guides\dungeons.json` and
 `guides\maps`. With the OneForAll addon installed, this makes both out of its
