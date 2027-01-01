@@ -75,6 +75,9 @@ they are dead, your quests for that dungeon, the time since the first pull, and 
   another dungeon, after a reset, after half an hour outside, when a dead boss is alive again, or with `/edgehud newrun`.
   The clock stops when every boss that isn't rare or optional is dead.
 - **Gold gained in a dungeon** counts what comes in. Repairs and other spending don't lower it.
+- **Tabs follow the game:** opening a profession shows it on the Professions tab, and talking to your class trainer opens
+  the Guide tab. Closing the window goes back to Overview, or to Dungeon during a run. If you tapped another tab
+  in the meantime it stays there.
 - **Craft cooldowns** are transmutes, Mooncloth and the Salt Shaker. Transmutes that share a cooldown count as one.
   The game can hide cooldowns in combat; the last known time stays until it shows them again.
 - **Your other characters** are shown as they were when you last played them with the companion running, so rested XP

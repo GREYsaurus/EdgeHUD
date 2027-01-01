@@ -44,6 +44,21 @@ public class RosterTests
     }
 
     [Fact]
+    public void The_open_window_follows_the_game_and_the_character()
+    {
+        Send(Main);
+        Send(Protocol.WindowMessage, Protocol.EncodeWindow(new("Main", OpenWindow.Profession, 393)));
+        Assert.Equal(new WindowSnapshot("Main", OpenWindow.Profession, 393), _engine.View().Window);
+        Send(Protocol.WindowMessage, Protocol.EncodeWindow(new("Main", OpenWindow.None, null)));
+        Assert.Equal(OpenWindow.None, _engine.View().Window!.Kind);
+        Send(Protocol.WindowMessage, Protocol.EncodeWindow(new("Main", OpenWindow.Trainer, null)));
+        Send(Alt);
+        Assert.Null(_engine.View().Window);
+        Assert.Equal(OpenWindow.None, Protocol.DecodeWindow([2, 1, 9])!.Kind); // from a newer addon
+        Assert.Null(Protocol.DecodeWindow([2, 5, 0]));
+    }
+
+    [Fact]
     public void Another_character_leaves_the_first_one_as_it_was()
     {
         Send(Main);

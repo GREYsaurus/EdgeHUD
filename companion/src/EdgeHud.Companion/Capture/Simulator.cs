@@ -7,7 +7,7 @@ namespace EdgeHud.Companion.Capture;
 public sealed class Simulator(TimeProvider clock) : IStripSource
 {
     public static readonly string[] Actions =
-        ["levelUp", "reload", "switchCharacter", "freeze", "cover", "corrupt", "closeGame", "hideValues", "levelCap", "lowSupplies", "manyQuests", "noQuests", "skillUp", "enterDungeon", "pull", "killBoss", "leaveDungeon", "guideStep", "useCooldowns", "resume"];
+        ["levelUp", "reload", "switchCharacter", "freeze", "cover", "corrupt", "closeGame", "hideValues", "levelCap", "lowSupplies", "manyQuests", "noQuests", "skillUp", "enterDungeon", "pull", "killBoss", "leaveDungeon", "guideStep", "useCooldowns", "openProfession", "openTrainer", "closeWindow", "resume"];
 
     private const int LevelCap = 60;
     private const int ImageWidth = Protocol.StripWidth + 40, ImageHeight = Protocol.StripHeight + 16, X = 20, Y = 8;
@@ -54,6 +54,7 @@ public sealed class Simulator(TimeProvider clock) : IStripSource
     ];
     private readonly CooldownsSnapshot[] _cooldowns =
         [new("Thornwick", "Darkshire", 0, [new(15846, "Salt Shaker", 0)]), new("Brindlemoor", "Sentinel Hill", 0, [])];
+    private WindowSnapshot _window = new(null, OpenWindow.None, null);
     private int _guideStep = 1;
     private int _dungeon = -1;
     private RunSnapshot? _run;
@@ -114,6 +115,14 @@ public sealed class Simulator(TimeProvider clock) : IStripSource
                         Crafts = [new(17187, "Transmutes", ready + 169_200), new(11479, "Transmute: Iron to Gold", ready + 65), new(18560, "Mooncloth", ready + 342_000), new(15846, "Salt Shaker", null)],
                     };
                     break;
+                case "openProfession":
+                    // The next one each time, like switching inside the window
+                    var learned = _professions[_active];
+                    var next = (learned.FindIndex(p => p.Id == _window.Profession) + 1) % learned.Count;
+                    _window = new(null, OpenWindow.Profession, learned[next].Id);
+                    break;
+                case "openTrainer": _window = new(null, OpenWindow.Trainer, null); break;
+                case "closeWindow": _window = new(null, OpenWindow.None, null); break;
                 case "guideStep": _guideStep = 1 - _guideStep; break;
                 case "leaveDungeon": _run = null; break;
                 case "levelCap": c = c with { Level = LevelCap, Xp = 0, XpMax = 0, Rested = 0 }; break;
@@ -195,6 +204,7 @@ public sealed class Simulator(TimeProvider clock) : IStripSource
             {
                 var quests = _quests[_active];
                 Send(Protocol.StatusMessage, Protocol.EncodeStatus(hidden ? new StatusSnapshot() : _status[_active]));
+                Send(Protocol.WindowMessage, Protocol.EncodeWindow(_window with { Owner = hidden ? null : c.Name }));
                 var run = new RunSnapshot();
                 if (!hidden) run = (_run ?? run) with { Owner = c.Name };
                 Send(Protocol.RunMessage, Protocol.EncodeRun(run));

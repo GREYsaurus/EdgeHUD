@@ -17,7 +17,7 @@ public static class Protocol
     public const int MaxPages = 32, MaxTextBytes = 48, MaxObjectiveBytes = 80, MaxLineBytes = 160, MaxQuests = 60;
 
     public const byte Version = 1;
-    public const byte CharacterMessage = 1, StatusMessage = 2, QuestMessage = 3, QuestListMessage = 4, TrainerMessage = 5, ProfessionsMessage = 6, MaterialsMessage = 7, RecipesMessage = 8, RunMessage = 9, KillsMessage = 10, StepMessage = 11, CooldownsMessage = 12;
+    public const byte CharacterMessage = 1, StatusMessage = 2, QuestMessage = 3, QuestListMessage = 4, TrainerMessage = 5, ProfessionsMessage = 6, MaterialsMessage = 7, RecipesMessage = 8, RunMessage = 9, KillsMessage = 10, StepMessage = 11, CooldownsMessage = 12, WindowMessage = 13;
 
     // Black, white, red, green, blue, cyan, magenta, yellow. Bit 2 is red, bit 0 is blue.
     public static ReadOnlySpan<byte> References => [0b000, 0b111, 0b100, 0b010, 0b001, 0b011, 0b101, 0b110];
@@ -484,6 +484,32 @@ public static class Protocol
         return new CooldownsSnapshot(owner, home, hearthstone, crafts);
     }
 
+    public static byte[] EncodeWindow(WindowSnapshot window)
+    {
+        var w = new FieldWriter();
+        w.Text(1, window.Owner);
+        w.U8(2, (int)window.Kind);
+        w.U32(3, window.Profession);
+        return w.Bytes;
+    }
+
+    // Null when the field list itself is malformed
+    public static WindowSnapshot? DecodeWindow(ReadOnlySpan<byte> payload)
+    {
+        if (ReadFields(payload) is not { } fields) return null;
+        string? owner = null;
+        var kind = OpenWindow.None;
+        long? profession = null;
+        foreach (var (id, value) in fields)
+            switch (id)
+            {
+                case 1: owner = Text(value); break;
+                case 2 when value.Length == 1 && value[0] <= (int)OpenWindow.Trainer: kind = (OpenWindow)value[0]; break;
+                case 3 when value.Length == 4: profession = U32(value); break;
+            }
+        return new WindowSnapshot(owner, kind, profession);
+    }
+
     public static byte[] EncodeQuestList(QuestListSnapshot list)
     {
         var w = new FieldWriter();
@@ -619,6 +645,12 @@ public sealed record Craft(long Id, string Name, long? Ready);
 
 // Home: where the hearthstone goes. Hearthstone: when it's ready, as in Craft. Crafts: known ones with a long cooldown
 public sealed record CooldownsSnapshot(string? Owner, string? Home, long? Hearthstone, IReadOnlyList<Craft>? Crafts);
+
+// The numbers are the ones on the strip
+public enum OpenWindow { None = 0, Profession = 1, Trainer = 2 }
+
+// The window that is open in the game. Profession: its skill line, as in Profession.Id
+public sealed record WindowSnapshot(string? Owner, OpenWindow Kind, long? Profession);
 
 // Which quests are in the log, in order. Null ids mean the log could not be read.
 public sealed record QuestListSnapshot(string? Owner, IReadOnlyList<uint>? Ids);

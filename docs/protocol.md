@@ -27,7 +27,7 @@ Cells 8 to 395 carry 1164 bits, most significant bit first: 145 frame bytes, 4 b
 |---|---|---|
 | 0 | 1 | Format version, `1` |
 | 1 | 1 | Sequence number. Goes up by one, wrapping at 255, on every paint, heartbeats included |
-| 2 | 1 | Message type. `1` = character, `2` = status, `3` = quest, `4` = quest list, `5` = trainer, `6` = professions, `7` = materials, `8` = recipes, `9` = dungeon run, `10` = kills, `11` = guide step, `12` = cooldowns. Unknown types are ignored |
+| 2 | 1 | Message type. `1` = character, `2` = status, `3` = quest, `4` = quest list, `5` = trainer, `6` = professions, `7` = materials, `8` = recipes, `9` = dungeon run, `10` = kills, `11` = guide step, `12` = cooldowns, `13` = open window. Unknown types are ignored |
 | 3 | 1 | Message id. All pages of a message share it |
 | 4 | 1 | Page index, from 0 |
 | 5 | 1 | Page count, 1 to 32 |
@@ -189,12 +189,20 @@ Times are in seconds since 1970, or `0` when it is ready now. The companion runs
 | 3 | When the hearthstone is ready | u32 |
 | 4 | A craft with a long cooldown that the character knows, repeated: spell or item id (u32), when it is ready (u32, `1` when hidden), name (text) | |
 
+### Open window (13)
+
+| Id | Field | Type |
+|---|---|---|
+| 1 | Character name, as in Status | text |
+| 2 | The window: `0` none of these, `1` a profession, `2` the class trainer | u8 |
+| 3 | The profession's skill line, as in Professions | u32 |
+
 ## Timing
 
 - At most one paint every 0.25 seconds.
 - A paint happens when the data changed, plus a heartbeat every 2 seconds. The heartbeat repeats the
   character and two of the other messages in turn, so a companion that starts later catches up.
-- Character goes first, then status, the dungeon run, the guide step, the trainer's spells, professions, cooldowns, quests, materials and recipes.
+- Character goes first, then status, the open window, the dungeon run, the guide step, the trainer's spells, professions, cooldowns, quests, materials and recipes.
 - RestedXP tells nobody when its step changes, so the addon looks twice a second.
 - The companion treats data as stale when the sequence number hasn't moved for 6 seconds.
 

@@ -48,6 +48,8 @@
 	let armedTimer = 0;
 	let runInstance = null; // of the dungeon the view was opened for
 	let tabBefore = "overview";
+	let windowShown = null; // the game window the HUD followed last
+	let windowTab = null; // and the tab it opened for it
 	let wingChosen = null; // by touch, until the game gives another one away
 	let wingHere = null;
 	let runShown = "";
@@ -671,6 +673,31 @@
 		} else if (tab === "dungeon") openTab(tabBefore);
 	}
 
+	// Opens the tab that goes with a window in the game and goes back when it closes, unless another tab was tapped since.
+	function followWindow(open, professions, run) {
+		let tab = null;
+		let profession = 0;
+		if (open && open.kind === "trainer") tab = "guide";
+		if (open && open.kind === "profession") {
+			const known = (professions && professions.known) || [];
+			if (known.some(p => p.id === open.profession)) {
+				tab = "professions";
+				profession = open.profession;
+			}
+		}
+		const now = tab && `${tab} ${profession}`;
+		if (now === windowShown) return;
+		windowShown = now;
+		if (tab) {
+			if (profession) professionId = profession;
+			windowTab = tab;
+			openTab(tab);
+			return;
+		}
+		if ($("hud").dataset.tab === windowTab) openTab(run ? "dungeon" : "overview");
+		windowTab = null;
+	}
+
 	function tickRun() {
 		if (!runClock) return;
 		const { started, finishedAfter } = runClock;
@@ -775,12 +802,14 @@
 		showStatus(last.status);
 		$("simulated").hidden = !last.simulated;
 		if (last.character) {
+			// These two first, because the rest only draws what is on screen.
+			followDungeon(last.dungeon);
+			followWindow(last.window, last.professions, last.dungeon);
 			showCharacter(last.character, last.rates, last.quests && last.quests.readyXp);
 			showVitals(last.vitals, last.advice, last.cooldowns);
 			showGuideStep(last.step);
 			showQuests(last.quests);
 			showGuide(last.character, last.vitals, last.advice);
-			followDungeon(last.dungeon);
 			showDungeon(last.dungeon, last.quests);
 			showProfessions(last.professions, last.character.level, last.materials, last.recipes);
 			showCharacters(last.cooldowns, last.characters || []);

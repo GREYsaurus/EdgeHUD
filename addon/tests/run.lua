@@ -35,6 +35,12 @@ if arg[1] == "export" then
 	game.fire("TRAINER_SHOW")
 	export("trainer")
 	EdgeHUDCharDB.trainer = nil
+	game.fire("TRAINER_CLOSED")
+	game.crafting = { 2948, 393 }
+	game.fire("TRADE_SKILL_SHOW")
+	export("crafting")
+	game.crafting = nil
+	game.fire("TRADE_SKILL_CLOSE")
 	game.dungeon = { "The Deadmines", 36, 291 }
 	game.fire("PLAYER_ENTERING_WORLD")
 	game.run(1)
@@ -187,6 +193,47 @@ game.fire("TRAINER_SHOW")
 trainer("1 0 50", "a later visit replaces what was learned elsewhere")
 game.fire("TRAINER_CLOSED")
 game.player.level = 23
+
+local function window(expected, name)
+	local text = status():match("open window: (.-)\n")
+	check(name .. " (" .. text .. ")", text == expected)
+end
+window("none", "no window after the trainer")
+T.services = { { "Bows", "available", 0, "" } }
+game.fire("TRAINER_SHOW")
+window("none", "a weapon master doesn't open the guide")
+T.services = { { "Volley", "unavailable", 40, "Rank 1" } }
+game.fire("TRAINER_SHOW")
+window("trainer", "the class trainer does")
+T.services = {}
+game.fire("TRAINER_UPDATE")
+window("trainer", "also with nothing left to learn")
+T.kind = 2
+game.fire("TRAINER_SHOW")
+window("none", "a profession trainer doesn't")
+T.kind = 0
+game.fire("TRAINER_CLOSED")
+game.crafting = { 186 }
+game.fire("TRADE_SKILL_SHOW")
+window("profession 186", "an open profession is named")
+game.run(6)
+-- the new one opens before the old one closes
+game.crafting = { 2948, 393 }
+game.fire("TRADE_SKILL_SHOW")
+game.fire("TRADE_SKILL_CLOSE")
+game.fire("TRADE_SKILL_LIST_UPDATE")
+window("profession 393", "switching inside the window names the new one")
+local sent
+game.run(0.6, function() if messageType() == 13 then sent = true end end)
+check("the window goes out within half a second", sent == true)
+game.crafting.linked = true
+window("none", "somebody else's profession doesn't count")
+game.secret = { professions = true }
+window("none", "a secret profession is no window")
+game.secret, game.crafting = {}, nil
+game.fire("TRADE_SKILL_CLOSE")
+window("none", "closing it clears it")
+game.run(3.4) -- 10 s in all, the checks further down count on the heartbeat
 
 local quiet = paintsDuring(4, function() game.fire("PLAYER_XP_UPDATE") end)
 check("events without a change add no paints (" .. quiet .. " in 4 s)", quiet <= 8)

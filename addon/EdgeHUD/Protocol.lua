@@ -10,7 +10,7 @@ ns.Protocol = P
 
 P.COLUMNS, P.ROWS, P.CELL = 132, 3, 3
 P.MARGIN_LEFT = 24
-P.CHARACTER, P.STATUS, P.QUEST, P.QUEST_LIST, P.TRAINER, P.PROFESSIONS, P.MATERIALS, P.RECIPES, P.RUN, P.KILLS, P.STEP, P.COOLDOWNS = 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12
+P.CHARACTER, P.STATUS, P.QUEST, P.QUEST_LIST, P.TRAINER, P.PROFESSIONS, P.MATERIALS, P.RECIPES, P.RUN, P.KILLS, P.STEP, P.COOLDOWNS, P.WINDOW = 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13
 
 -- Black, white, red, green, blue, cyan, magenta, yellow. Bit 2 is red, bit 0 is blue.
 P.REFERENCES = { 0, 7, 4, 2, 1, 3, 5, 6 }
@@ -179,6 +179,14 @@ function P.EncodeCooldowns(name, found)
 		parts[#parts + 1] = char(4, #value) .. value
 	end
 	return table.concat(parts)
+end
+
+-- kind is nil when no window the HUD cares about is open.
+function P.EncodeWindow(name, kind, profession)
+	local code = 0
+	if kind == "profession" then code = 1 end
+	if kind == "trainer" then code = 2 end
+	return text(1, name) .. u8(2, code) .. u32(3, profession)
 end
 
 -- quests is nil when the log could not be read, which is not the same as an empty one.

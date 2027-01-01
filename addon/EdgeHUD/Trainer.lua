@@ -3,6 +3,7 @@ local _, ns = ...
 
 local plain, first = ns.Plain, ns.First
 
+local atClassTrainer = false
 local seen -- what this trainer has listed since the window opened
 
 local function isClassTrainer()
@@ -33,6 +34,20 @@ local function read()
 	return unlearned, listed
 end
 
+-- Weapon masters have the same kind, but nothing they teach needs a level. An empty list is a trainer with nothing left.
+local function looksLikeClassTrainer()
+	if not isClassTrainer() then return false end
+	local count = plain(first(GetNumTrainerServices), "number") or 0
+	for i = 1, count do
+		local ok, _, _, _, level = pcall(GetTrainerServiceInfo, i)
+		level = ok and plain(level, "number")
+		if level and level > 1 then return true end
+	end
+	return count == 0
+end
+
+function ns.AtClassTrainer() return atClassTrainer end
+
 -- Returns true when the saved list changed.
 local function update()
 	if not isClassTrainer() or type(EdgeHUDCharDB) ~= "table" then return false end
@@ -61,10 +76,11 @@ end
 -- Returns true when the reminder may have changed.
 function ns.OnTrainerEvent(event)
 	if event == "TRAINER_CLOSED" then
-		seen = nil
+		seen, atClassTrainer = nil, false
 		return false
 	end
 	if event == "TRAINER_SHOW" then seen = nil end
+	atClassTrainer = looksLikeClassTrainer()
 	return update()
 end
 

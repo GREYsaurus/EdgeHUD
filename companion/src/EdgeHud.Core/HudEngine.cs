@@ -34,7 +34,7 @@ public sealed record QuestLogView(int Total, IReadOnlyList<QuestSnapshot>? Known
 }
 
 // null = the addon hasn't sent it yet
-public sealed record HudView(HudStatus Status, double? AgeSeconds, CharacterSnapshot? Character, XpRates? Rates, StatusSnapshot? Vitals, QuestLogView? Quests, IReadOnlyList<TrainerSpell>? Trainer, ProfessionsSnapshot? Professions, MaterialsSnapshot? Materials, RecipesSnapshot? Recipes, RunSnapshot? Run, KillsSnapshot? Kills, StepSnapshot? Step, CooldownsSnapshot? Cooldowns);
+public sealed record HudView(HudStatus Status, double? AgeSeconds, CharacterSnapshot? Character, XpRates? Rates, StatusSnapshot? Vitals, QuestLogView? Quests, IReadOnlyList<TrainerSpell>? Trainer, ProfessionsSnapshot? Professions, MaterialsSnapshot? Materials, RecipesSnapshot? Recipes, RunSnapshot? Run, KillsSnapshot? Kills, StepSnapshot? Step, CooldownsSnapshot? Cooldowns, WindowSnapshot? Window);
 
 public sealed record DecodeStats(long Captures, long Accepted, long Repeats, IReadOnlyDictionary<Reject, long> Rejected, byte? Sequence, Reject LastResult);
 
@@ -65,6 +65,7 @@ public sealed class HudEngine(TimeProvider clock)
     private KillsSnapshot? _kills;
     private StepSnapshot? _step;
     private CooldownsSnapshot? _cooldowns;
+    private WindowSnapshot? _window;
     private readonly Roster _roster = new();
     private readonly Dictionary<uint, QuestSnapshot> _quests = [];
 
@@ -180,6 +181,10 @@ public sealed class HudEngine(TimeProvider clock)
                 if (Protocol.DecodeCooldowns(message) is not { } cooldowns) return false;
                 if (IsCurrent(cooldowns.Owner)) _cooldowns = cooldowns;
                 return true;
+            case Protocol.WindowMessage:
+                if (Protocol.DecodeWindow(message) is not { } window) return false;
+                if (IsCurrent(window.Owner)) _window = window;
+                return true;
             default:
                 return true; // from a newer addon
         }
@@ -203,6 +208,7 @@ public sealed class HudEngine(TimeProvider clock)
         _kills = null;
         _step = null;
         _cooldowns = null;
+        _window = null;
         _quests.Clear();
     }
 
@@ -243,10 +249,10 @@ public sealed class HudEngine(TimeProvider clock)
     {
         lock (_lock)
         {
-            if (!_gameRunning) return new HudView(HudStatus.NotRunning, null, null, null, null, null, null, null, null, null, null, null, null, null);
-            if (_character is null) return new HudView(HudStatus.Waiting, null, null, null, null, null, null, null, null, null, null, null, null, null);
+            if (!_gameRunning) return new HudView(HudStatus.NotRunning, null, null, null, null, null, null, null, null, null, null, null, null, null, null);
+            if (_character is null) return new HudView(HudStatus.Waiting, null, null, null, null, null, null, null, null, null, null, null, null, null, null);
             var age = clock.GetUtcNow() - _lastFresh;
-            return new HudView(age > StaleAfter ? HudStatus.Stale : HudStatus.Live, age.TotalSeconds, _character, _tracker?.Rates(), _vitals, Quests(), _trainer?.Spells, _professions, _materials, _recipes, _run, _kills, _step, _cooldowns);
+            return new HudView(age > StaleAfter ? HudStatus.Stale : HudStatus.Live, age.TotalSeconds, _character, _tracker?.Rates(), _vitals, Quests(), _trainer?.Spells, _professions, _materials, _recipes, _run, _kills, _step, _cooldowns, _window);
         }
     }
 

@@ -215,6 +215,17 @@ function GetProfessionInfo(slot)
 end
 
 Enum = { TrainerType = { General = 0, TalentsObsolete = 1, Tradeskills = 2, Pet = 3 } }
+-- The open profession window: { base id, parent id }, linked when it is somebody else's.
+game.crafting = nil
+C_TradeSkillUI = {
+	GetBaseProfessionInfo = function()
+		if game.secret.professions then return { professionID = secretValue } end
+		local open = game.crafting or { 0 }
+		return { professionID = open[1], parentProfessionID = open[2] }
+	end,
+	IsTradeSkillLinked = function() return game.crafting ~= nil and game.crafting.linked == true end,
+}
+
 game.trainer = { kind = 0, filters = { available = true, unavailable = true, used = false }, services = {} }
 C_Trainer = { GetTrainerType = function() return game.trainer.kind end }
 function GetTrainerServiceTypeFilter(filter) return game.trainer.filters[filter] end

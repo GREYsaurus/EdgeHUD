@@ -62,6 +62,14 @@ Keep the debug view open on another screen: tray icon, **Open debug view**.
 - [ ] Close and start the companion: the others are still there
 - [ ] Tap a character twice: it goes away, and comes back once you play it
 
+## Following the game's windows
+- [ ] Open a profession: the Professions tab opens on that one
+- [ ] Pick another profession without closing the window: the tab follows
+- [ ] Close it: back to Overview, or to Dungeon during a run
+- [ ] Talk to your class trainer: the Guide tab opens. Leave: back to Overview
+- [ ] Profession trainers, weapon masters and professions linked in chat change nothing
+- [ ] Tap another tab while the window is open: closing it leaves you there
+
 ## Tabs
 - [ ] Each tab opens on the first touch, and tapping doesn't stop your character from running
 - [ ] Session: gold gained matches what you earned. Reset session needs two taps

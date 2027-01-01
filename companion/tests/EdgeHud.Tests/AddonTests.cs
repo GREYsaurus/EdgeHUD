@@ -58,6 +58,7 @@ public class AddonTests
         var runs = new Dictionary<string, RunSnapshot>();
         var steps = new Dictionary<string, StepSnapshot>();
         var cooldowns = new Dictionary<string, CooldownsSnapshot>();
+        var windows = new Dictionary<string, WindowSnapshot>();
         var kills = new Dictionary<string, KillsSnapshot>();
         var quests = new Dictionary<uint, QuestSnapshot>();
         var assembler = new MessageAssembler();
@@ -90,6 +91,7 @@ public class AddonTests
                 case Protocol.RunMessage: runs[name] = Protocol.DecodeRun(payload)!; break;
                 case Protocol.StepMessage: steps[name] = Protocol.DecodeStep(payload)!; break;
                 case Protocol.CooldownsMessage: cooldowns[name] = Protocol.DecodeCooldowns(payload)!; break;
+                case Protocol.WindowMessage: windows[name] = Protocol.DecodeWindow(payload)!; break;
                 case Protocol.KillsMessage: kills[name] = Protocol.DecodeKills(payload)!; break;
                 case Protocol.QuestMessage: var quest = Protocol.DecodeQuest(payload)!; quests[quest.Id] = quest; break;
                 default: Assert.Fail($"Unknown message type {frame.Type}"); break;
@@ -143,6 +145,11 @@ public class AddonTests
         Assert.Equal((0L, 0L), (cooldowns["cooldowns"].Crafts![1].Ready, cooldowns["cooldowns"].Crafts![2].Ready));
         Assert.InRange(cooldowns["cooldowns"].Crafts![0].Ready!.Value - cooldowns["cooldowns"].Hearthstone!.Value, 169_200 - 3_002, 169_200 - 2_998);
         Assert.Equal((null, null), (cooldowns["hidden"].Home, cooldowns["hidden"].Hearthstone));
+
+        Assert.Equal(new WindowSnapshot("Thörnwick", OpenWindow.None, null), windows["sample"]);
+        Assert.Equal(new WindowSnapshot("Thörnwick", OpenWindow.Trainer, null), windows["trainer"]);
+        Assert.Equal(new WindowSnapshot("Thörnwick", OpenWindow.Profession, 393), windows["crafting"]);
+        Assert.Equal(OpenWindow.None, windows["hidden"].Kind);
 
         Assert.Empty(steps["sample"].Steps);
         Assert.Equal(("Thörnwick", "06-10 Durotar", 2), (steps["step"].Owner, steps["step"].Guide, steps["step"].Steps.Count));

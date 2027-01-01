@@ -20,6 +20,8 @@ local EVENTS = {
 	HEARTHSTONE_BOUND = "status", NEW_RECIPE_LEARNED = "crafting", LEARNED_SPELL_IN_SKILL_LINE = "crafting",
 	QUEST_LOG_UPDATE = "quests", QUEST_ACCEPTED = "quests", QUEST_REMOVED = "quests", QUEST_TURNED_IN = "quests",
 	TRAINER_SHOW = "trainer", TRAINER_UPDATE = "trainer", TRAINER_SERVICE_INFO_NAME_UPDATE = "trainer", TRAINER_CLOSED = "trainer",
+	TRADE_SKILL_SHOW = "crafting window", TRADE_SKILL_CLOSE = "crafting window", TRADE_SKILL_LIST_UPDATE = "crafting window",
+	TRADE_SKILL_DATA_SOURCE_CHANGED = "crafting window",
 	PLAYER_REGEN_DISABLED = "dungeon", ENCOUNTER_START = "dungeon", ENCOUNTER_END = "dungeon", BOSS_KILL = "dungeon",
 	CHAT_MSG_COMBAT_XP_GAIN = "dungeon", CHAT_MSG_COMBAT_HOSTILE_DEATH = "dungeon", CHAT_MSG_SYSTEM = "dungeon",
 }
@@ -33,11 +35,11 @@ local stats = { paints = 0, changes = 0, slowest = 0, slowestRead = 0 }
 
 -- One message per thing, and one for each quest. A change only resends what changed. `order` is also the order of importance;
 -- the quests go between the two halves.
-local FIRST, LAST = { "character", "status", "run", "kills", "guide step", "trainer", "professions", "cooldowns", "quest list" }, { "materials", "recipes" }
+local FIRST, LAST = { "character", "status", "window", "run", "kills", "guide step", "trainer", "professions", "cooldowns", "quest list" }, { "materials", "recipes" }
 local messages, order = {}, {}
 local stale = {} -- parts to read again before the next paint
 local questKeys, name, level = {}, nil, nil
-local current -- the message whose pages are being shown, unless it is one of the first two
+local current -- the message whose pages are being shown, unless it is one of the first three
 local rotation = 1
 
 local function say(message, ...) print("|cffa24be0EdgeHUD:|r " .. message:format(...)) end
@@ -85,6 +87,12 @@ end
 local function guideStep()
 	local ok, found = pcall(ns.ReadGuideStep)
 	put("guide step", P.STEP, P.EncodeStep(name, ok and found or nil))
+end
+
+local function window()
+	local ok, kind, profession = pcall(ns.OpenWindow)
+	if not ok then kind, profession = nil, nil end
+	put("window", P.WINDOW, P.EncodeWindow(name, kind, profession))
 end
 
 local function add(keys)
@@ -141,6 +149,7 @@ local function read()
 		put("materials", P.MATERIALS, P.EncodeMaterials(name, ok and found or nil))
 		put("recipes", P.RECIPES, P.EncodeRecipes(name, ns.ReadSide(), ns.ReadRecipes()))
 	end
+	window()
 	dungeon()
 	guideStep()
 	-- The biggest read, and its event can come many times in a row.
@@ -151,9 +160,9 @@ local function read()
 	stats.slowestRead = math.max(stats.slowestRead, debugprofilestop() - started)
 end
 
--- XP and status may cut in between the pages of a quest; apart from that a message is finished first.
+-- XP, status and the open window may cut in between the pages of a quest; apart from that a message is finished first.
 local function pick()
-	for i = 1, 2 do
+	for i = 1, 3 do
 		local message = messages[order[i]]
 		if message and message.waiting then return message end
 	end
@@ -179,7 +188,7 @@ local function paint(message)
 	Strip.Paint(message.payload, message.type, message.id, message.page, sequence)
 	message.page = message.page + 1
 	if message.page >= P.PageCount(message.payload) then message.waiting, message.page = false, 0 end
-	if message.key then current = message end -- the first two have none
+	if message.key then current = message end -- the first three have none
 	lastPaint = GetTime()
 	stats.paints = stats.paints + 1
 	stats.slowest = math.max(stats.slowest, debugprofilestop() - started)
@@ -254,9 +263,13 @@ events:SetScript("OnEvent", function(_, event, ...)
 		pcall(ns.OnDungeonEvent, event, ...)
 		return schedule()
 	end
+	if part == "crafting window" then
+		ns.OnCraftingEvent(event)
+		return schedule()
+	end
 	if part == "trainer" then
 		local ok, changed = pcall(ns.OnTrainerEvent, event)
-		if not (ok and changed) then return end
+		if not (ok and changed) then return schedule() end -- the open window may have changed
 		part = "status"
 	end
 	if part == "all" then
@@ -318,6 +331,8 @@ local commands = {
 		local run = ns.CurrentRun()
 		print("   dungeon: " .. (run and ("%s (%d), map %s, %s, %d XP, %d copper (at most %d at once), %d encounters and %d kinds of enemies killed"):format(run.name or "unavailable", run.id,
 			run.map or "unavailable", run.started and time() - run.started .. " s since the first pull" or "nothing pulled yet", run.xp, run.money, run.biggest or 0, #run.kills, #run.names) or "none"))
+		local ok1, kind, profession = pcall(ns.OpenWindow)
+		print("   open window: " .. (ok1 and (kind or "none") or "unavailable") .. (profession and " " .. profession or ""))
 		local ok2, step = pcall(ns.ReadGuideStep)
 		local stepText = "unavailable"
 		if ok2 and step then
